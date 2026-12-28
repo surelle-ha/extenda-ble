@@ -66,7 +66,7 @@ async function operate(operation: string) {
     <aside>
       <div class="brand"><span class="mark">↗</span> extenda<span class="brand-dot">.</span></div>
       <span class="eyebrow">BLE OVER IP</span>
-      <div class="role-label"><span class="dot" /> {{ role === 'server' ? 'SERVER' : 'CLIENT' }} <span class="ml-auto text-xs text-slate-500">02 / 00</span></div>
+      <div class="role-label"><span class="dot" /> {{ role === 'server' ? 'SERVER' : 'CLIENT' }} <span class="ml-auto text-xs text-slate-500">mTLS</span></div>
       <h2>{{ role === 'server' ? 'Share this radio' : 'Connect to a radio' }}</h2>
       <p class="muted">{{ role === 'server' ? 'Stream nearby advertisements to authenticated Clients.' : 'Use remote BLE devices from this application.' }}</p>
       <form @submit.prevent="start" class="space-y-5 mt-7">
@@ -95,9 +95,9 @@ async function operate(operation: string) {
       <AnimatedContent :distance="12" :duration="0.4" trigger="mount">
         <section class="headline"><div><h1>{{ role === 'server' ? 'Your radio. Extended.' : 'Bluetooth, beyond reach.' }}</h1><p class="muted">{{ role === 'server' ? 'Advertisements are streamed live as your adapter discovers nearby devices.' : 'Discover and control peripherals near your Server, wherever it is.' }}</p></div><span class="live-pill"><i :class="['dot', { active: status === 'Live' }]" />{{ status === 'Live' ? 'LIVE STREAM' : running ? 'CONNECTING' : 'OFFLINE' }}</span></section>
       </AnimatedContent>
-      <div class="metrics"><div><strong>{{ devices.length.toString().padStart(2,'0') }}</strong><span>VISIBLE DEVICES</span></div><div><strong>{{ sequence }}</strong><span>SNAPSHOT SEQUENCE</span></div><div><strong class="text-lg!">{{ role === 'server' ? 'Advertising' : 'GATT access' }}</strong><span>{{ role === 'server' ? 'BLE CENTRAL' : 'IN THIS APPLICATION' }}</span></div></div>
+      <div class="metrics"><div><strong>{{ devices.length.toString().padStart(2,'0') }}</strong><span>VISIBLE DEVICES</span></div><div><strong>{{ sequence }}</strong><span>SNAPSHOT SEQUENCE</span></div><div><strong class="text-lg!">{{ role === 'server' ? 'Scanning' : 'GATT access' }}</strong><span>{{ role === 'server' ? 'BLE CENTRAL' : 'IN THIS APPLICATION' }}</span></div></div>
       <div v-if="error" class="error" role="alert">{{ error }}</div>
-      <div v-if="running" class="stream-status" aria-live="polite">{{ status }}</div>
+      <div v-if="running || status !== 'Disconnected'" class="stream-status" aria-live="polite">{{ status }}</div>
       <div class="work-grid" :class="{ 'server-grid': role === 'server' }">
         <section class="panel devices"><div class="panel-heading"><h2>Nearby peripherals</h2><span class="muted text-xs">30s expiry</span></div>
           <input v-model="search" aria-label="Filter devices" placeholder="Filter by name or identifier…" />
