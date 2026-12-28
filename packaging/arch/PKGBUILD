@@ -14,9 +14,9 @@ build() {
   pnpm ui:build
   cargo build --release --locked -p extenda-server -p extenda-client
   (cd apps/tauri && pnpm exec tauri build --no-bundle --features server --config server.conf.json)
-  cp target/release/extenda-app "$srcdir/extenda-server-ui"
+  cp target/release/extenda-server-ui "$srcdir/extenda-server-ui"
   (cd apps/tauri && pnpm exec tauri build --no-bundle)
-  cp target/release/extenda-app "$srcdir/extenda-client-ui"
+  cp target/release/extenda-client-ui "$srcdir/extenda-client-ui"
 }
 package_extenda-ble-server() {
   pkgdesc='BLE advertisement streaming server and control panel'
@@ -24,10 +24,12 @@ package_extenda-ble-server() {
   install -Dm755 "$srcdir/extenda-server-ui" "$pkgdir/usr/bin/extenda-server-ui"
   install -Dm755 "$startdir/../../target/release/extenda-server" "$pkgdir/usr/bin/extenda-server"
   install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$startdir/../../apps/ui/app/components/VUE-BITS-LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/VUE-BITS-LICENSE.md"
 }
 package_extenda-ble-client() {
   pkgdesc='Remote BLE client with mutual TLS'
   install -Dm755 "$srcdir/extenda-client-ui" "$pkgdir/usr/bin/extenda-client-ui"
   install -Dm755 "$startdir/../../target/release/extenda-client" "$pkgdir/usr/bin/extenda-client"
   install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$startdir/../../apps/ui/app/components/VUE-BITS-LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/VUE-BITS-LICENSE.md"
 }

@@ -28,6 +28,10 @@
       "deb"
     ],
     "shortDescription": "Secure remote BLE access",
-    "category": "Utility"
-  }
+    "category": "Utility",
+    "resources": {
+      "../ui/app/components/VUE-BITS-LICENSE.md": "licenses/VUE-BITS-LICENSE.md"
+    }
+  },
+  "mainBinaryName": "extenda-client-ui"
 }

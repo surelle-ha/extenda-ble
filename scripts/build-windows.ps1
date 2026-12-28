@@ -13,7 +13,7 @@ foreach ($roleName in @('server', 'client')) {
         else { pnpm exec tauri build --no-bundle }
         if ($LASTEXITCODE) { throw "Tauri $roleName build failed" }
     } finally { Pop-Location }
-    Copy-Item -LiteralPath target/release/extenda-app.exe -Destination (Join-Path $destination "extenda-$roleName.exe") -Force
+    Copy-Item -LiteralPath "target/release/extenda-$roleName-ui.exe" -Destination (Join-Path $destination "extenda-$roleName.exe") -Force
     Copy-Item -LiteralPath "target/release/extenda-$roleName.exe" -Destination (Join-Path $destination "extenda-$roleName-cli.exe") -Force
     Copy-Item -LiteralPath README.md,LICENSE -Destination $destination -Force
     Copy-Item -LiteralPath apps/ui/app/components/VUE-BITS-LICENSE.md -Destination $destination -Force
