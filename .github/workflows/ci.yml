@@ -2,6 +2,9 @@ name: Checks and platform builds
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -36,13 +39,14 @@ jobs:
         with: { name: windows-server-and-client, path: 'dist/v2/*.zip' }
   debian:
     runs-on: ubuntu-24.04
+    container: debian:bookworm
     steps:
+      - run: apt-get update && apt-get install -y git curl ca-certificates libdbus-1-dev pkg-config libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf cmake
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf cmake
       - run: pnpm install --frozen-lockfile && bash scripts/build-debian.sh
       - uses: actions/upload-artifact@v4
         with: { name: debian-server-and-client, path: dist/v2/debian/ }
@@ -68,6 +72,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: sdkmanager 'ndk;27.1.12297006' 'platforms;android-36' 'build-tools;36.0.0'
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-linux-android }
