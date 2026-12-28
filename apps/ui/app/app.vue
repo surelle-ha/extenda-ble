@@ -16,11 +16,12 @@ onMounted(async () => {
   if (!isTauri()) { error.value = 'Browser preview. Open the Server or Client application to access Bluetooth.'; return }
   role.value = await invoke<string>('role')
   unlisten.push(await listen<Snapshot>('snapshot', ({ payload }) => {
+    if (!running.value) return
     lastUpdate = Date.now(); devices.value = payload.devices; sequence.value = payload.sequence
     status.value = payload.status === 'scanning' || payload.status === 'demo' ? 'Live' : payload.status
     error.value = payload.error || ''
   }))
-  unlisten.push(await listen<string>('connection', ({ payload }) => { status.value = payload; devices.value = []; if (payload.startsWith('Server stopped')) running.value = false }))
+  unlisten.push(await listen<string>('connection', ({ payload }) => { if (!running.value) return; status.value = payload; devices.value = []; if (payload.startsWith('Server stopped')) running.value = false }))
   timer = setInterval(() => { if (running.value && lastUpdate && Date.now() - lastUpdate > 16000) { devices.value = []; status.value = 'Waiting for stream…' } }, 2000)
 })
 onUnmounted(() => { unlisten.forEach(fn => fn()); clearInterval(timer) })
@@ -30,12 +31,11 @@ async function pem(event: Event, target: 'ca'|'certificate'|'key') {
   const content = await file.text(); if (target === 'ca') ca.value = content; else if (target === 'certificate') certificate.value = content; else key.value = content
 }
 async function start() {
-  error.value = ''; busy.value = true
+  error.value = ''; busy.value = true; running.value = true; status.value = 'Starting…'; lastUpdate = Date.now()
   try {
     if (role.value === 'server') await invoke('start_server', { bind: bind.value, identity: identity.value, demo: demo.value })
     else await invoke('connect', { config: { endpoint: endpoint.value, ca_pem: ca.value, certificate_pem: certificate.value, private_key_pem: key.value } })
-    running.value = true; status.value = 'Starting…'; lastUpdate = Date.now()
-  } catch (e) { error.value = String(e) } finally { busy.value = false }
+  } catch (e) { running.value = false; status.value = 'Disconnected'; error.value = String(e) } finally { busy.value = false }
 }
 async function provision() {
   busy.value = true; error.value = ''
@@ -43,7 +43,7 @@ async function provision() {
   catch(e) { error.value = String(e) } finally { busy.value = false }
 }
 async function stop() {
-  busy.value = true
+  busy.value = true; running.value = false
   try { await invoke('disconnect'); running.value = false; devices.value = []; selectedId.value = ''; services.value = []; status.value = 'Disconnected' }
   catch(e) { error.value = String(e) } finally { busy.value = false }
 }
