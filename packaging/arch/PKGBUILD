@@ -5,6 +5,7 @@ pkgrel=1
 arch=('x86_64' 'aarch64')
 url='https://github.com/surelle-ha/extenda-ble'
 license=('MIT')
+options=('!lto')
 depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'dbus' 'bluez-libs')
 makedepends=('rust' 'nodejs' 'npm' 'pnpm' 'cmake' 'clang' 'pkgconf')
 build() {
