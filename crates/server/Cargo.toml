@@ -1,0 +1,23 @@
+[package]
+name = "extenda-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+extenda-core = { path = "../core" }
+anyhow.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+futures.workspace = true
+uuid.workspace = true
+clap.workspace = true
+btleplug = "0.11"
+hex = "0.4"
+axum = "0.8"
+axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+rustls-pemfile = "2"
+async-stream = "0.3"
+[dev-dependencies]
+extenda-client = { path = "../client" }
+tempfile = "3"

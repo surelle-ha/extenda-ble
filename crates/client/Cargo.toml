@@ -1,0 +1,15 @@
+[package]
+name = "extenda-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+extenda-core = { path = "../core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+futures.workspace = true
+clap.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }

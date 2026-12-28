@@ -1,0 +1,32 @@
+pkgbase=extenda-ble
+pkgname=(extenda-ble-server extenda-ble-client)
+pkgver=0.2.0
+pkgrel=1
+arch=('x86_64' 'aarch64')
+url='https://github.com/surelle-ha/extenda-ble'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'dbus' 'bluez-libs')
+makedepends=('rust' 'nodejs' 'npm' 'pnpm' 'cmake' 'clang' 'pkgconf')
+build() {
+  cd "$startdir/../.."
+  pnpm install --frozen-lockfile
+  pnpm ui:build
+  cargo build --release --locked -p extenda-server -p extenda-client
+  (cd apps/tauri && pnpm exec tauri build --no-bundle --features server --config server.conf.json)
+  cp target/release/extenda-app "$srcdir/extenda-server-ui"
+  (cd apps/tauri && pnpm exec tauri build --no-bundle)
+  cp target/release/extenda-app "$srcdir/extenda-client-ui"
+}
+package_extenda-ble-server() {
+  pkgdesc='BLE advertisement streaming server and control panel'
+  depends+=('bluez')
+  install -Dm755 "$srcdir/extenda-server-ui" "$pkgdir/usr/bin/extenda-server-ui"
+  install -Dm755 "$startdir/../../target/release/extenda-server" "$pkgdir/usr/bin/extenda-server"
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+package_extenda-ble-client() {
+  pkgdesc='Remote BLE client with mutual TLS'
+  install -Dm755 "$srcdir/extenda-client-ui" "$pkgdir/usr/bin/extenda-client-ui"
+  install -Dm755 "$startdir/../../target/release/extenda-client" "$pkgdir/usr/bin/extenda-client"
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

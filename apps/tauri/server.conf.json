@@ -1,0 +1,1 @@
+{ "productName": "Extenda Server", "identifier": "com.extenda.ble.server", "app": { "windows": [{ "title": "Extenda BLE Server", "width": 1180, "height": 820 }] } }

@@ -1,0 +1,23 @@
+{
+  "name": "extenda-ble",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "commitlint": "commitlint",
+    "ui:dev": "pnpm --dir apps/ui dev",
+    "ui:build": "pnpm --dir apps/ui generate",
+    "ui:check": "pnpm --dir apps/ui typecheck",
+    "client:dev": "cd apps/tauri && tauri dev",
+    "client:build": "pnpm ui:build && cd apps/tauri && tauri build",
+    "server:build": "pnpm ui:build && cd apps/tauri && tauri build --features server --config server.conf.json",
+    "android:init": "cd apps/tauri && tauri android init",
+    "android:build": "pnpm ui:build && cd apps/tauri && tauri android build --apk"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.0.0",
+    "@commitlint/config-conventional": "^20.0.0",
+    "husky": "^9.1.7",
+    "@tauri-apps/cli": "^2.13.1"
+  },
+  "packageManager": "pnpm@12.25.1"
+}
