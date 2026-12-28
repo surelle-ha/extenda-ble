@@ -66,6 +66,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 ```
 
 - Windows: `./scripts/build-windows.ps1` produces separate Server/Client ZIPs.
+  In these ZIPs the regular `.exe` launches the UI; terminal commands use the
+  `extenda-server-cli.exe` / `extenda-client-cli.exe` executables.
 - Debian: install libdbus-1-dev, libwebkit2gtk-4.1-dev, build-essential, libssl-dev,
   librsvg2-dev, libayatana-appindicator3-dev, pkg-config, patchelf, and cmake;
   run `bash scripts/build-debian.sh`. Build on the oldest Debian release you target;
