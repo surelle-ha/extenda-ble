@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
-      - run: pacman -Syu --noconfirm git nodejs npm pnpm rust cmake clang pkgconf webkit2gtk-4.1 gtk3 openssl dbus bluez-libs
+      - run: pacman -Syu --noconfirm git nodejs npm pnpm rust cmake clang pkgconf webkit2gtk-4.1 gtk3 openssl dbus bluez-libs bluez
       - uses: actions/checkout@v4
       - run: |
           useradd -m builder

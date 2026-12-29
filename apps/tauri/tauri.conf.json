@@ -30,6 +30,7 @@
     ],
     "shortDescription": "Secure remote BLE access",
     "category": "Utility",
+    "linux": { "deb": { "depends": ["bluez"] } },
     "resources": {
       "../ui/app/components/VUE-BITS-LICENSE.md": "licenses/VUE-BITS-LICENSE.md"
     }
