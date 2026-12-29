@@ -20,3 +20,7 @@ clap = { version = "4", features = ["derive"] }
 
 [profile.release]
 strip = true
+
+# UI orchestration does not need expensive level-3 optimization. Core crates retain it.
+[profile.release.package.extenda-app]
+opt-level = 1

@@ -4,6 +4,7 @@
 .env
 /node_modules/
 /dist/
+apps/ui/dist/
 **/node_modules/
 **/.nuxt/
 **/.output/
@@ -12,6 +13,7 @@ apps/tauri/gen/android/.gradle/
 apps/tauri/gen/android/app/build/
 apps/tauri/gen/android/build/
 apps/tauri/gen/android/local.properties
+apps/tauri/gen/android/app/src/main/assets/
 *.keystore
 apps/tauri/gen/schemas/
 packaging/arch/src/

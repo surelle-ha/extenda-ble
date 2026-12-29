@@ -6,6 +6,7 @@ type Snapshot = { sequence: number; devices: Device[]; status: string; error?: s
 const role = ref('client'), endpoint = ref('https://192.168.1.10:7443'), bind = ref('0.0.0.0:7443'), identity = ref(''), demo = ref(false)
 const ca = ref(''), certificate = ref(''), key = ref(''), status = ref('Disconnected'), error = ref(''), running = ref(false), busy = ref(false)
 const hostname = ref('192.168.1.10')
+const streamError = ref('')
 const devices = ref<Device[]>([]), selectedId = ref(''), sequence = ref(0), search = ref(''), service = ref(''), characteristic = ref(''), hex = ref(''), output = ref(''), services = ref<any[]>([]), confirmWrite = ref(false)
 const selected = computed(() => devices.value.find(d => d.id === selectedId.value))
 const filtered = computed(() => devices.value.filter(d => `${d.name} ${d.id}`.toLowerCase().includes(search.value.toLowerCase())))
@@ -16,11 +17,12 @@ onMounted(async () => {
   if (!isTauri()) { error.value = 'Browser preview. Open the Server or Client application to access Bluetooth.'; return }
   role.value = await invoke<string>('role')
   unlisten.push(await listen<Snapshot>('snapshot', ({ payload }) => {
+    if (!running.value) return
     lastUpdate = Date.now(); devices.value = payload.devices; sequence.value = payload.sequence
     status.value = payload.status === 'scanning' || payload.status === 'demo' ? 'Live' : payload.status
-    error.value = payload.error || ''
+    streamError.value = payload.error || ''
   }))
-  unlisten.push(await listen<string>('connection', ({ payload }) => { status.value = payload; devices.value = []; if (payload.startsWith('Server stopped')) running.value = false }))
+  unlisten.push(await listen<string>('connection', ({ payload }) => { if (!running.value) return; status.value = payload; devices.value = []; if (payload.startsWith('Server stopped')) running.value = false }))
   timer = setInterval(() => { if (running.value && lastUpdate && Date.now() - lastUpdate > 16000) { devices.value = []; status.value = 'Waiting for stream…' } }, 2000)
 })
 onUnmounted(() => { unlisten.forEach(fn => fn()); clearInterval(timer) })
@@ -30,12 +32,11 @@ async function pem(event: Event, target: 'ca'|'certificate'|'key') {
   const content = await file.text(); if (target === 'ca') ca.value = content; else if (target === 'certificate') certificate.value = content; else key.value = content
 }
 async function start() {
-  error.value = ''; busy.value = true
+  error.value = ''; streamError.value = ''; busy.value = true; running.value = true; status.value = 'Starting…'; lastUpdate = Date.now()
   try {
     if (role.value === 'server') await invoke('start_server', { bind: bind.value, identity: identity.value, demo: demo.value })
     else await invoke('connect', { config: { endpoint: endpoint.value, ca_pem: ca.value, certificate_pem: certificate.value, private_key_pem: key.value } })
-    running.value = true; status.value = 'Starting…'; lastUpdate = Date.now()
-  } catch (e) { error.value = String(e) } finally { busy.value = false }
+  } catch (e) { running.value = false; status.value = 'Disconnected'; error.value = String(e) } finally { busy.value = false }
 }
 async function provision() {
   busy.value = true; error.value = ''
@@ -43,8 +44,8 @@ async function provision() {
   catch(e) { error.value = String(e) } finally { busy.value = false }
 }
 async function stop() {
-  busy.value = true
-  try { await invoke('disconnect'); running.value = false; devices.value = []; selectedId.value = ''; services.value = []; status.value = 'Disconnected' }
+  busy.value = true; running.value = false
+  try { await invoke('disconnect'); running.value = false; devices.value = []; selectedId.value = ''; services.value = []; status.value = 'Disconnected'; streamError.value = ''; error.value = '' }
   catch(e) { error.value = String(e) } finally { busy.value = false }
 }
 function select(device: Device) { selectedId.value = device.id; service.value = ''; characteristic.value = ''; services.value = []; output.value = '' }
@@ -66,7 +67,7 @@ async function operate(operation: string) {
     <aside>
       <div class="brand"><span class="mark">↗</span> extenda<span class="brand-dot">.</span></div>
       <span class="eyebrow">BLE OVER IP</span>
-      <div class="role-label"><span class="dot" /> {{ role === 'server' ? 'SERVER' : 'CLIENT' }} <span class="ml-auto text-xs text-slate-500">02 / 00</span></div>
+      <div class="role-label"><span class="dot" /> {{ role === 'server' ? 'SERVER' : 'CLIENT' }} <span class="ml-auto text-xs text-slate-500">mTLS</span></div>
       <h2>{{ role === 'server' ? 'Share this radio' : 'Connect to a radio' }}</h2>
       <p class="muted">{{ role === 'server' ? 'Stream nearby advertisements to authenticated Clients.' : 'Use remote BLE devices from this application.' }}</p>
       <form @submit.prevent="start" class="space-y-5 mt-7">
@@ -95,9 +96,10 @@ async function operate(operation: string) {
       <AnimatedContent :distance="12" :duration="0.4" trigger="mount">
         <section class="headline"><div><h1>{{ role === 'server' ? 'Your radio. Extended.' : 'Bluetooth, beyond reach.' }}</h1><p class="muted">{{ role === 'server' ? 'Advertisements are streamed live as your adapter discovers nearby devices.' : 'Discover and control peripherals near your Server, wherever it is.' }}</p></div><span class="live-pill"><i :class="['dot', { active: status === 'Live' }]" />{{ status === 'Live' ? 'LIVE STREAM' : running ? 'CONNECTING' : 'OFFLINE' }}</span></section>
       </AnimatedContent>
-      <div class="metrics"><div><strong>{{ devices.length.toString().padStart(2,'0') }}</strong><span>VISIBLE DEVICES</span></div><div><strong>{{ sequence }}</strong><span>SNAPSHOT SEQUENCE</span></div><div><strong class="text-lg!">{{ role === 'server' ? 'Advertising' : 'GATT access' }}</strong><span>{{ role === 'server' ? 'BLE CENTRAL' : 'IN THIS APPLICATION' }}</span></div></div>
+      <div class="metrics"><div><strong>{{ devices.length.toString().padStart(2,'0') }}</strong><span>VISIBLE DEVICES</span></div><div><strong>{{ sequence }}</strong><span>SNAPSHOT SEQUENCE</span></div><div><strong class="text-lg!">{{ role === 'server' ? 'Scanning' : 'GATT access' }}</strong><span>{{ role === 'server' ? 'BLE CENTRAL' : 'IN THIS APPLICATION' }}</span></div></div>
       <div v-if="error" class="error" role="alert">{{ error }}</div>
-      <div v-if="running" class="stream-status" aria-live="polite">{{ status }}</div>
+      <div v-if="streamError" class="error" role="alert">{{ streamError }}</div>
+      <div v-if="running || status !== 'Disconnected'" class="stream-status" aria-live="polite">{{ status }}</div>
       <div class="work-grid" :class="{ 'server-grid': role === 'server' }">
         <section class="panel devices"><div class="panel-heading"><h2>Nearby peripherals</h2><span class="muted text-xs">30s expiry</span></div>
           <input v-model="search" aria-label="Filter devices" placeholder="Filter by name or identifier…" />
