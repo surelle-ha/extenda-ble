@@ -160,7 +160,9 @@ have completed: verify peripheral state before retrying. Pairing, permissions an
 driver failures can need manual intervention. Closing stops the app's directions;
 minimizing keeps them running.
 
-Physical-phone read/write/notifications were checked through the network against
-an explicitly **software diagnostic echo on the remote PC**. This does not prove
-real Canada peripheral or Silug compatibility. E8A was identified as a local
-devtool simulator. See [validation scope](docs/validation.md).
+Validation includes a software diagnostic echo and a user-designated physical
+Canada peripheral. With the local Silug Devtool stopped, a fresh phone connection
+discovered the sole mirrored F021 service and received live F024 notifications
+through the mTLS bridge. Application commands, device authentication and general
+Silug compatibility remain unverified. The laptop still uses its own E8A Bluetooth
+identity; that name alone does not establish the source. See [validation scope](docs/validation.md).
