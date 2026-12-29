@@ -10,14 +10,14 @@ import tempfile
 import time
 
 root = pathlib.Path(__file__).resolve().parent.parent
-binary = root / "target/release" / ("extenda-server.exe" if sys.platform == "win32" else "extenda-server")
+binary = root / "target/release" / ("extenda-ble-cli.exe" if sys.platform == "win32" else "extenda-ble-cli")
 with tempfile.TemporaryDirectory(prefix="extenda-tls-") as work:
     identity = pathlib.Path(work) / "identity"
     subprocess.run([str(binary), "provision", "--directory", str(identity), "--hostname", "127.0.0.1"], check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    server = subprocess.Popen([str(binary), "run", "--bind", f"127.0.0.1:{port}", "--identity", str(identity), "--demo"], stdout=subprocess.DEVNULL)
+    server = subprocess.Popen([str(binary), "serve", "--bind", f"127.0.0.1:{port}", "--identity", str(identity), "--demo"], stdout=subprocess.DEVNULL)
     try:
         context = ssl.create_default_context(cafile=str(identity / "ca.pem"))
         context.load_cert_chain(str(identity / "client.pem"), str(identity / "client.key"))

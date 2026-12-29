@@ -2,7 +2,7 @@
 
 ## Deployment
 
-The same Extenda desktop binary is installed on both PCs. Hosting, receiving,
+The same extenda-ble desktop binary is installed on both PCs. Hosting, receiving,
 and local advertising have separate lifetimes. One-way use enables hosting on A
 and receiving/advertising on B; reversing those roles reverses the stream. Both
 PCs can enable both directions, subject to Bluetooth adapter concurrency support.
@@ -19,6 +19,7 @@ No cloud, SSH tunnel or VPN is required for LAN operation.
 - `apps/tauri`: one desktop application; independent host/stream/bridge tasks and
   non-secret preferences. All network and Bluetooth work runs in Rust.
 - `apps/ui`: Nuxt/Vue pages, connection composable, floating navigation, dark tokens,
+  portrait window shell, sticky custom titlebar, idle scrollbar behavior,
   Anime.js page transitions and vendored Vue Bits source.
 - `packaging`, `scripts`, `.github/workflows`: unified desktop builds. Android is retired.
 - `legacy/v1`: excluded historical adapter-forwarding prototype.

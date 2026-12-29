@@ -3,6 +3,9 @@ name = "extenda-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+[[bin]]
+name = "extenda-ble-cli"
+path = "src/main.rs"
 [dependencies]
 extenda-core = { path = "../core" }
 extenda-client = { path = "../client" }

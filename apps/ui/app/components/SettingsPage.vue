@@ -230,7 +230,7 @@ const files = [
           type="checkbox"
           :disabled="app.active"
         /><span
-          ><strong>Start configured directions when Extenda opens</strong
+          ><strong>Start configured directions when extenda-ble opens</strong
           ><small
             >Secure receiving requires a private Client identity directory.
             Imported file contents are never saved in preferences.</small

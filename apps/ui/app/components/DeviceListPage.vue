@@ -2,6 +2,9 @@
 import type { Extenda } from '~/composables/useExtenda'
 const props = defineProps<{ app: Extenda }>()
 const s = props.app.s
+const diagnostic = computed(() =>
+  s.source === 'remote' ? s.remoteIsDemo : s.localStatus === 'demo',
+)
 </script>
 <template>
   <section aria-labelledby="devices-title">
@@ -26,6 +29,9 @@ const s = props.app.s
         }}</span>
       </div>
     </AnimatedContent>
+    <p v-if="diagnostic" class="diagnostic-banner">
+      Diagnostic source · simulated peripherals, not a physical device test.
+    </p>
     <div class="connection-line">
       <AppIcon name="link" />
       <div>
@@ -83,7 +89,9 @@ const s = props.app.s
           ><span v-if="s.bridgeDevice === device.id" class="bridge-tag">{{
             s.bridgeStatus.startsWith('Advertising')
               ? 'Advertising locally'
-              : 'Bridge reconnecting'
+              : s.bridgeStatus.startsWith('Published')
+                ? 'Published locally'
+                : 'Bridge reconnecting'
           }}</span></span
         ><span class="signal"
           ><span>{{ device.rssi ?? '—' }}</span
@@ -91,7 +99,17 @@ const s = props.app.s
         ><AppIcon name="arrow" :size="18" />
       </button>
       <div v-if="!app.visible.length" class="empty-state">
-        <span class="empty-radio"><AppIcon name="radio" :size="44" /></span>
+        <img
+          v-if="!s.search"
+          class="bridge-illustration"
+          src="/images/ble-bridge.png"
+          alt="A sensor connected through a desktop radio bridge to a phone"
+          width="1774"
+          height="887"
+        />
+        <span v-else class="empty-radio"
+          ><AppIcon name="search" :size="32"
+        /></span>
         <h2>
           {{
             s.search
@@ -110,17 +128,16 @@ const s = props.app.s
             s.search
               ? 'Try another name or device identifier.'
               : s.source === 'remote'
-                ? 'Connect to another Extenda PC, then choose the device you want to advertise locally.'
+                ? 'Connect to another extenda-ble PC, then choose the device you want to advertise locally.'
                 : 'Enable sharing in Settings to stream BLE advertisements to another PC.'
           }}
         </p>
-        <button
+        <p
           v-if="!s.search && !(s.source === 'remote' ? s.receiving : s.hosting)"
-          class="secondary"
-          @click="app.navigate('settings')"
+          class="empty-hint"
         >
-          Set up connection <AppIcon name="arrow" :size="16" />
-        </button>
+          Open Settings below, then use the central connect circle.
+        </p>
       </div>
     </div>
     <p class="footnote">

@@ -2,8 +2,9 @@ use clap::{Args, Parser, Subcommand};
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 #[derive(Parser)]
 #[command(
+    name = "extenda-ble-cli",
     version,
-    about = "Extenda: share BLE devices or bridge a remote device onto your local radio"
+    about = "extenda-ble: share BLE devices or bridge a remote device onto your local radio"
 )]
 struct Cli {
     #[command(subcommand)]

@@ -1,5 +1,5 @@
 pkgname=extenda-ble
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Share local BLE devices and bridge remote GATT connections'
 arch=('x86_64' 'aarch64')
@@ -16,8 +16,8 @@ build() {
   (cd apps/tauri && pnpm exec tauri build --no-bundle)
 }
 package() {
-  install -Dm755 "$startdir/../../target/release/extenda" "$pkgdir/usr/bin/extenda"
-  install -Dm755 "$startdir/../../target/release/extenda-cli" "$pkgdir/usr/bin/extenda-cli"
+  install -Dm755 "$startdir/../../target/release/extenda-ble" "$pkgdir/usr/bin/extenda-ble"
+  install -Dm755 "$startdir/../../target/release/extenda-ble-cli" "$pkgdir/usr/bin/extenda-ble-cli"
   install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$startdir/../../apps/ui/app/components/VUE-BITS-LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/VUE-BITS-LICENSE.md"
 }

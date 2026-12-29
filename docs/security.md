@@ -41,6 +41,6 @@ hosting is configured in the signed-in user session for BLE API compatibility.
 
 Packaged Tauri assets use a restrictive CSP and have no shell plugin. The Rust
 backend handles network/Bluetooth operations. Windows packages are currently unsigned;
-Android is not built or distributed in v0.3. Linux can share/inspect but its local
+Android is no longer built or distributed. Linux can share/inspect but its local
 radio bridge is not implemented. The Windows bridge is experimental, not universal
 or identity-transparent Bluetooth virtualization.

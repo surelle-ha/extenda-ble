@@ -1,5 +1,5 @@
 use crate::bridge::Session;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use extenda_core::bridge::{Event, Profile};
 use std::{
     collections::{HashMap, HashSet},
@@ -7,12 +7,14 @@ use std::{
 };
 use tokio::sync::mpsc;
 use uuid::Uuid;
+// Enable WinRT async support explicitly, without relying on the host crate's features.
 use windows::{
     Devices::Bluetooth::{BluetoothAdapter, BluetoothError, GenericAttributeProfile::*},
     Foundation::TypedEventHandler,
     Storage::Streams::{DataReader, DataWriter, IBuffer},
     core::GUID,
 };
+use windows_future as _;
 
 pub async fn capabilities() -> Result<serde_json::Value> {
     let adapter = tokio::time::timeout(
@@ -126,8 +128,8 @@ pub async fn advertise(
         >::new(move |_, args| {
             if let Some(args) = args.as_ref()
                 && let Ok(error) = args.Error()
-                && (error != BluetoothError::Success
-                    || args.Status().ok() == Some(GattServiceProviderAdvertisementStatus::Aborted))
+                && error != BluetoothError::Success
+                && error != BluetoothError::ResourceInUse
             {
                 let _ = failures.try_send(format!("Windows BLE advertising error: {error:?}"));
             }
@@ -326,36 +328,10 @@ pub async fn advertise(
     for provider in &resources.providers {
         provider.StartAdvertisingWithParameters(&parameters)?;
     }
-    tokio::time::timeout(Duration::from_secs(8), async {
-        loop {
-            let statuses = resources.providers.iter().map(|p| p.AdvertisementStatus()).collect::<windows::core::Result<Vec<_>>>()?;
-            if statuses.contains(&GattServiceProviderAdvertisementStatus::Aborted) {
-                tokio::time::sleep(Duration::from_millis(200)).await;
-                anyhow::bail!("Windows aborted BLE advertising: {}", error_rx.try_recv().unwrap_or_else(|_| "driver supplied no error".into()));
-            }
-            if statuses.iter().all(|s| *s == GattServiceProviderAdvertisementStatus::Started || *s == GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData) { return Ok::<_,anyhow::Error>(()); }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    }).await.context("Windows did not start advertising")??;
-    let partial = resources.providers.iter().any(|p| {
-        p.AdvertisementStatus().ok()
-            == Some(GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData)
-    });
-    report(format!(
-        "Advertising {} service(s) locally{}. {} reserved service(s) omitted.{}",
-        resources.providers.len(),
-        if profile.diagnostic {
-            " [DIAGNOSTIC]"
-        } else {
-            ""
-        },
-        skipped,
-        if partial {
-            " Some UUIDs did not fit in advertisements; service-filtered apps may not find this bridge."
-        } else {
-            ""
-        }
-    ));
+    // Windows may report Aborted/Success while arranging the shared advertiser,
+    // then transition to Started. Advertising can also pause while a peer is
+    // connected. Keep the GATT database and remote session alive in those states.
+    let mut last_status = String::new();
     let mut check = tokio::time::interval(Duration::from_secs(3));
     loop {
         tokio::select! {
@@ -374,9 +350,16 @@ pub async fn advertise(
                 _ => {},
             },
             _ = check.tick() => {
-                for provider in &resources.providers {
-                    let status = provider.AdvertisementStatus()?;
-                    anyhow::ensure!(status == GattServiceProviderAdvertisementStatus::Started || status == GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData, "local BLE advertising stopped");
+                let statuses = resources.providers.iter().map(|p| p.AdvertisementStatus()).collect::<windows::core::Result<Vec<_>>>()?;
+                let active = statuses.iter().all(|s| *s == GattServiceProviderAdvertisementStatus::Started || *s == GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData);
+                let partial = statuses.contains(&GattServiceProviderAdvertisementStatus::StartedWithoutAllAdvertisementData);
+                let status = format!("{} {} service(s) locally{}. {} reserved service(s) omitted.{}",
+                    if active { "Advertising" } else { "Published" }, resources.providers.len(),
+                    if profile.diagnostic { " [DIAGNOSTIC]" } else { "" }, skipped,
+                    if !active { " Windows advertising is pending or paused; connect using this PC's Bluetooth identity." }
+                    else if partial { " Some UUIDs did not fit in advertisements; service-filtered apps may not find this bridge." } else { "" });
+                if status != last_status {
+                    report(status.clone()); last_status = status;
                 }
             }
         }

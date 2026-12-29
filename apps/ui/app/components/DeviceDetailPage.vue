@@ -10,13 +10,16 @@ const characteristics = computed(
 </script>
 <template>
   <section v-if="s.selected" aria-labelledby="device-title">
-    <button class="back-button" @click="app.navigate('devices')">
-      <AppIcon name="back" :size="17" />All devices
-    </button>
     <div class="page-heading">
       <div>
         <p class="eyebrow">
-          {{ s.source === 'remote' ? 'REMOTE PERIPHERAL' : 'LOCAL PERIPHERAL' }}
+          {{
+            s.source === 'remote'
+              ? s.remoteIsDemo
+                ? 'SIMULATED REMOTE PERIPHERAL'
+                : 'REMOTE PERIPHERAL'
+              : 'LOCAL PERIPHERAL'
+          }}
         </p>
         <h1 id="device-title">{{ s.selected.name || 'Unnamed peripheral' }}</h1>
         <p class="mono muted">{{ s.selected.id }}</p>

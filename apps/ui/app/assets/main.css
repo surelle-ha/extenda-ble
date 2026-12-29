@@ -108,45 +108,7 @@ strong {
   margin-bottom: 13px;
 }
 .app-shell {
-  max-width: 1120px;
   min-height: 100dvh;
-  margin: 0 auto;
-  padding: 0 38px;
-}
-.app-header {
-  height: 100px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-  gap: 20px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  font-size: 27px;
-  font-weight: 650;
-  letter-spacing: -1.4px;
-}
-.brand-symbol {
-  display: grid;
-  place-items: center;
-  border: 1px solid #3d5445;
-  color: var(--accent);
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  margin-right: 11px;
-}
-.brand-dot {
-  color: var(--accent);
-}
-.header-state {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  font-size: 12px;
-  color: #b0bcb5;
 }
 .status-dot {
   display: inline-block;
@@ -160,17 +122,10 @@ strong {
   background: var(--accent);
   box-shadow: 0 0 0 4px #c5f7d60b;
 }
-.version {
-  font-size: 10px;
-  font-family: monospace;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 3px 6px;
-  margin-left: 9px;
-  color: #839389;
-}
 main {
-  padding: 43px 0 140px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 30px 24px 140px;
 }
 .page-heading {
   display: flex;
@@ -399,8 +354,23 @@ main {
   font-weight: 450;
   margin: 26px 0 11px;
 }
-.empty-state button {
-  margin-top: 25px;
+.empty-state .empty-hint {
+  margin-top: 20px;
+  font-size: 11px;
+  color: #a6c2af;
+}
+.bridge-illustration {
+  display: block;
+  width: min(100%, 310px);
+  height: 150px;
+  object-fit: contain;
+}
+.diagnostic-banner {
+  border-left: 2px solid #ba9151;
+  padding-left: 12px;
+  color: #d5b47f;
+  font-size: 11px;
+  margin-bottom: 20px;
 }
 .empty-radio {
   color: var(--accent);
@@ -871,24 +841,8 @@ footer {
   }
 }
 @media (max-width: 680px) {
-  .app-shell {
-    padding: 0 22px;
-  }
-  .app-header {
-    height: 81px;
-  }
-  .brand {
-    font-size: 25px;
-  }
-  .header-state {
-    font-size: 10px;
-  }
-  .header-state .version {
-    display: none;
-  }
   main {
-    padding-top: 31px;
-    padding-bottom: 135px;
+    padding: 25px 20px 135px;
   }
   .page-heading {
     align-items: flex-start;
@@ -963,7 +917,7 @@ footer {
     padding-inline: 17px;
   }
   .empty-state {
-    padding: 50px 19px;
+    padding: 30px 18px 36px;
   }
   .empty-state h2 {
     font-size: 18px;
@@ -1016,4 +970,35 @@ footer {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Keep the layout stable while the native scrollbar thumb fades away when idle. */
+html {
+  scrollbar-gutter: stable;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: transparent;
+}
+html.scrollbars-visible,
+html.scrollbars-visible * {
+  scrollbar-color: #577461 transparent;
+}
+html.scrollbars-visible::-webkit-scrollbar-thumb,
+html.scrollbars-visible *::-webkit-scrollbar-thumb {
+  background: #577461;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #88ad96;
 }

@@ -41,6 +41,7 @@ export function useExtenda() {
     keyName: '',
     clientIdentity: '',
     receiving: false,
+    remoteIsDemo: false,
     hosting: false,
     busy: false,
     operating: false,
@@ -130,6 +131,7 @@ export function useExtenda() {
       await listen<Snapshot>('snapshot', ({ payload }) => {
         if (!s.receiving) return
         lastUpdate = Date.now()
+        s.remoteIsDemo = payload.status === 'demo'
         s.devices = payload.devices
         s.sequence = payload.sequence
         s.status =
@@ -264,6 +266,7 @@ export function useExtenda() {
   async function stopReceiving() {
     await invoke('disconnect')
     s.receiving = false
+    s.remoteIsDemo = false
     s.devices = []
     s.status = 'Disconnected'
     s.bridgeDevice = ''

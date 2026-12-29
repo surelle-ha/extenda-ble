@@ -1,7 +1,7 @@
 # Windows setup and bridge diagnostics
 
-Install the same desktop ZIP on both PCs. `extenda.exe` is the UI;
-`extenda-cli.exe` provides all roles in one CLI. Keep Bluetooth enabled on both.
+Install the same desktop ZIP on both PCs. `extenda-ble.exe` is the UI;
+`extenda-ble-cli.exe` provides all roles in one CLI. Keep Bluetooth enabled on both.
 On Windows the interactive signed-in account needs access to its Bluetooth adapter.
 
 ## Secure hosting
@@ -15,8 +15,8 @@ New-Item -ItemType Directory -Force -Path $root | Out-Null
 # Restrict this directory BEFORE provisioning private keys.
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 icacls.exe $root /inheritance:r /grant:r ('*'+$sid+':(OI)(CI)F') '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
-.\extenda-cli.exe provision --directory "$root\identity" --hostname 192.168.1.10
-.\extenda-cli.exe serve --bind 192.168.1.10:7443 --identity "$root\identity"
+.\extenda-ble-cli.exe provision --directory "$root\identity" --hostname 192.168.1.10
+.\extenda-ble-cli.exe serve --bind 192.168.1.10:7443 --identity "$root\identity"
 ```
 
 Provision only once into a new identity directory. Keep `server.key` on the
@@ -27,15 +27,15 @@ Allow only the intended receiver through the host firewall (elevated PowerShell;
 replace addresses and executable path):
 
 ```powershell
-New-NetFirewallRule -Name ExtendaBLE-peer -DisplayName 'Extenda BLE enrolled PC' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalAddress 192.168.1.10 -LocalPort 7443 -RemoteAddress 192.168.1.20 -Program 'C:\Extenda\extenda-cli.exe'
+New-NetFirewallRule -Name ExtendaBLE-peer -DisplayName 'extenda-ble enrolled PC' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalAddress 192.168.1.10 -LocalPort 7443 -RemoteAddress 192.168.1.20 -Program 'C:\Extenda\extenda-ble-cli.exe'
 ```
 
-For GUI hosting the firewall program path must point to `extenda.exe` instead.
+For GUI hosting the firewall program path must point to `extenda-ble.exe` instead.
 Use an additional specific rule if you use both executables.
 
 ## Receiving and advertising
 
-1. In `extenda.exe`, open Settings and select Receive.
+1. In `extenda-ble.exe`, open Settings and select Receive.
 2. Enter the sharing PC's HTTPS address.
 3. Import its Client identity files. The directory importer loads all three at once.
 4. Press the central connect circle. Open Devices and select the intended peripheral.
@@ -47,15 +47,15 @@ Use an additional specific rule if you use both executables.
 CLI equivalents:
 
 ```powershell
-.\extenda-cli.exe adapter
-.\extenda-cli.exe stream --endpoint https://192.168.1.10:7443 --identity C:\Extenda\client-identity
-.\extenda-cli.exe bridge --endpoint https://192.168.1.10:7443 --identity C:\Extenda\client-identity --device DEVICE_ID
+.\extenda-ble-cli.exe adapter
+.\extenda-ble-cli.exe stream --endpoint https://192.168.1.10:7443 --identity C:\Extenda\client-identity
+.\extenda-ble-cli.exe bridge --endpoint https://192.168.1.10:7443 --identity C:\Extenda\client-identity --device DEVICE_ID
 ```
 
 The `adapter` output must report `supported: true` to advertise. A connected stream
 alone is not a radio bridge: select a device and start its bridge explicitly.
 
-## Deterministic test without a proprietary peripheral
+## Diagnostic echo test
 
 Run the sharing PC with `--demo` (or enable Diagnostic device in the UI), using a
 separate bind port if a real scanner is already running. It is explicitly labelled
@@ -90,31 +90,33 @@ stderr if it stops; adapter failure status is also streamed to receivers.
 Both peers must explicitly enable insecure mode. Use HTTP addresses, e.g.:
 
 ```powershell
-.\extenda-cli.exe serve --bind 192.168.1.10:7443 --allow-insecure
-.\extenda-cli.exe bridge --endpoint http://192.168.1.10:7443 --allow-insecure --device DEVICE_ID
+.\extenda-ble-cli.exe serve --bind 192.168.1.10:7443 --allow-insecure
+.\extenda-ble-cli.exe bridge --endpoint http://192.168.1.10:7443 --allow-insecure --device DEVICE_ID
 ```
 
-Extenda provides no application encryption or Client authentication in this mode.
+extenda-ble provides no application encryption or client authentication in this mode.
 Its UI displays a persistent warning. Keep the listener restricted to the intended
 peer. A TLS error never switches the application to insecure mode automatically.
 
 ## Adapter reports support but advertising aborts
 
 Peripheral capability is only a prerequisite, not proof that the driver can start
-connectable advertisements. Extenda checks the provider's actual advertising state.
-An aborted provider is withdrawn and retried; the UI does not label it live.
+connectable advertisements. extenda-ble checks the actual provider state. Windows
+can transiently return Aborted with BluetoothError(0) and subsequently start.
+The provider remains alive during that state, shown as Published; it is labelled
+Advertising only when Windows reports advertising. A genuine radio error or lost
+remote session triggers cleanup and reconnect backoff.
 
-On the development Windows PC, the initial diagnostic test returned Aborted with
-BluetoothError(0), despite the radio being on and peripheral support being reported.
-This is recorded as a failed local advertising test, not a successful phone bridge.
-A manual Bluetooth off/on or driver/device restart may be needed before retesting;
-these operations disconnect Bluetooth accessories. Do not assume compatibility
-until a second physical device has completed the diagnostic read/write/notification loop.
+The fixed lifecycle completed a physical-phone read/write/notification test against
+the remote software echo. This does not establish physical remote peripheral or
+proprietary app compatibility; see [validation scope](validation.md). Driver/radio
+intervention may still be needed on some adapters. Bluetooth toggling disconnects
+accessories and should be done deliberately by the user.
 
 The remote-only half of that loop can also be checked with:
 
 ```powershell
-.\extenda-cli.exe check --endpoint https://SHARING_PC:7444 --identity C:\Extenda\client-identity
+.\extenda-ble-cli.exe check --endpoint https://SHARING_PC:7444 --identity C:\Extenda\client-identity
 ```
 
 Run a separate `serve --demo` listener on that port first. The check command refuses

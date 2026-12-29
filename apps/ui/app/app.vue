@@ -1,32 +1,11 @@
 <script setup lang="ts">
 const app = useExtenda()
 const s = app.s
+useIdleScrollbars()
 </script>
 <template>
   <div class="app-shell">
-    <header class="app-header">
-      <a
-        href="#"
-        class="brand"
-        aria-label="Extenda devices"
-        @click.prevent="app.navigate('devices')"
-        ><span class="brand-symbol"><AppIcon name="link" :size="22" /></span
-        >extenda<span class="brand-dot">.</span></a
-      >
-      <div class="header-state">
-        <span
-          class="status-dot"
-          :class="{ live: s.status === 'Live' || s.hosting }"
-        /><span>{{
-          s.status === 'Live'
-            ? 'Remote connected'
-            : s.hosting
-              ? 'Sharing local radio'
-              : 'Ready to connect'
-        }}</span
-        ><span class="version">0.3</span>
-      </div>
-    </header>
+    <WindowHeader :app="app" />
     <main id="main-content">
       <div v-if="s.insecure" class="warning security-banner" role="alert">
         <AppIcon name="warning" />
