@@ -43,6 +43,11 @@ identifiers or payload data.
 
 ## Other checks
 
+An optional [Intel/WSL two-identity qualification](hardware/wsl-intel-two-identities.md)
+also demonstrated separate local test advertisements and individual phone GATT
+connections/reads using the existing laptop adapter. Simultaneous connections
+failed in that test. It is not an implemented multi-device Extenda backend.
+
 - Rust tests cover secure and explicit-insecure stream/bridge sessions, diagnostic
   read/write/notifications, shutdown, and rejection of missing client credentials
   or the wrong TLS hostname.

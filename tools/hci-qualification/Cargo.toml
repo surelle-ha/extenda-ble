@@ -1,0 +1,17 @@
+[package]
+name = "extenda-hci-qualification"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Deliberately isolated from the desktop release workspace.
+[workspace]
+
+[[bin]]
+name = "extenda-hci-capabilities"
+path = "src/bin/capabilities.rs"
+
+[[bin]]
+name = "extenda-two-identities"
+path = "src/bin/two-identities.rs"
