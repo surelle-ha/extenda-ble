@@ -46,8 +46,21 @@ async fn exercise(insecure: bool) {
     assert!(profile.diagnostic);
     assert_eq!(profile.services[0].uuid, S);
     assert_eq!(session.read(S, C).await.unwrap(), b"Extenda diagnostic");
+    // Equal UUIDs must stay isolated by device/session. Owning A must neither
+    // block B nor permit a second owner to alter A's subscriptions.
+    let (other, other_profile) = Session::open(&client, "demo-sensor-2".into())
+        .await
+        .unwrap();
+    assert_eq!(other_profile.device, "demo-sensor-2");
+    assert!(Session::open(&client, "demo-sensor".into()).await.is_err());
+    other
+        .write(S, C, b"isolated second device", true)
+        .await
+        .unwrap();
+    assert_eq!(other.read(S, C).await.unwrap(), b"isolated second device");
     session.write(S, C, b"roundtrip", true).await.unwrap();
     assert_eq!(session.read(S, C).await.unwrap(), b"roundtrip");
+    assert_eq!(other.read(S, C).await.unwrap(), b"isolated second device");
     let mut events = session.events();
     session.subscribe(S, C, true).await.unwrap();
     let notification = tokio::time::timeout(Duration::from_secs(5), async {
@@ -68,6 +81,17 @@ async fn exercise(insecure: bool) {
     assert!(session.read(S, uuid::Uuid::nil()).await.is_err());
     assert_eq!(session.read(S, C).await.unwrap(), b"roundtrip");
     assert!(session.write(S, C, &[0; 513], false).await.is_err());
+    drop(other);
+    let (_reopened, _) = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            match Session::open(&client, "demo-sensor-2".into()).await {
+                Ok(open) => break open,
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+    })
+    .await
+    .unwrap();
     stop.send(true).unwrap();
     tokio::time::timeout(Duration::from_secs(5), session.closed())
         .await

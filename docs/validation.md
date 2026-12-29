@@ -43,6 +43,13 @@ identifiers or payload data.
 
 ## Other checks
 
+Server regression tests now open two explicitly simulated peripherals concurrently
+over both mTLS and explicit insecure WebSockets. Equal characteristic UUIDs retain
+independent values, duplicate owners are rejected, dropped sessions can reopen,
+and shutdown rejects further operations. Ownership tests cover the application
+capacity bound and shutdown drain. These are network/session tests, not evidence
+of simultaneous physical BLE connections.
+
 An optional [Intel/WSL two-identity qualification](hardware/wsl-intel-two-identities.md)
 also demonstrated separate local test advertisements and individual phone GATT
 connections/reads using the existing laptop adapter. Simultaneous connections

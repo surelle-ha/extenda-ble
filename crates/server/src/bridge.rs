@@ -48,28 +48,38 @@ async fn session(app: &App, socket: &mut WebSocket) -> Result<()> {
     let Command::Open { device } = command else {
         bail!("first frame must open a device")
     };
+    let mut lease = app.sessions.claim(&device)?;
     if app.demo {
         anyhow::ensure!(
-            device == "demo-sensor",
-            "diagnostic Server only provides demo-sensor"
+            device == "demo-sensor" || device == "demo-sensor-2",
+            "diagnostic Server only provides demo-sensor and demo-sensor-2"
         );
-        return diagnostic(socket).await;
+        return diagnostic(socket, device).await;
     }
-    let mut guard = app
+    let adapter = app
         .ble
-        .try_lock()
-        .context("adapter busy: another bridge or GATT operation owns it")?;
-    let backend = guard.as_mut().context("scanner not ready")?;
-    let result = async {
-        let peripheral =
-            tokio::time::timeout(Duration::from_secs(12), backend.connect(&device)).await??;
+        .lock()
+        .await
+        .as_ref()
+        .context("scanner not ready")?
+        .adapter();
+    let peripheral = tokio::time::timeout(
+        Duration::from_secs(3),
+        crate::ble::Ble::find(&adapter, &device),
+    )
+    .await??;
+    lease.attach(peripheral.clone());
+    async {
+        tokio::time::timeout(
+            Duration::from_secs(12),
+            crate::ble::Ble::connect(&peripheral),
+        )
+        .await??;
         let profile = profile(&peripheral, device)?;
         send(socket, Event::Ready { profile }).await?;
         relay(socket, peripheral).await
     }
-    .await;
-    let _ = tokio::time::timeout(Duration::from_secs(3), backend.cleanup()).await;
-    result
+    .await
 }
 fn profile(p: &Peripheral, device: String) -> Result<Profile> {
     let services: Vec<_> = p
@@ -229,9 +239,9 @@ async fn execute(
 }
 
 /// Deterministic diagnostic only; never stands in for a real peripheral silently.
-async fn diagnostic(socket: &mut WebSocket) -> Result<()> {
+async fn diagnostic(socket: &mut WebSocket, device: String) -> Result<()> {
     let profile = Profile {
-        device: "demo-sensor".into(),
+        device,
         diagnostic: true,
         services: vec![Service {
             uuid: DIAGNOSTIC_SERVICE,

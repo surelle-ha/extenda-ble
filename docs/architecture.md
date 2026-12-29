@@ -12,7 +12,7 @@ No cloud, SSH tunnel or VPN is required for LAN operation.
 
 - `crates/core`: versioned advertisement protocol, bridge messages/profile, PKI provisioner.
 - `crates/server`: BLE scanning, bounded one-shot inspector operations, HTTP/mTLS host,
-  persistent WebSocket bridge sessions and a labelled diagnostic peripheral.
+  persistent per-device WebSocket bridge sessions and two labelled diagnostic peripherals.
 - `crates/client`: authenticated discovery/inspector client, WebSocket session actor,
   Windows peripheral-role advertising and GATT callback forwarding.
 - `crates/cli`: one desktop CLI with provision/serve/stream/bridge/adapter commands.
@@ -36,9 +36,21 @@ executes once and disconnects. It is intentionally separate from continuous use.
 `GET /v3/bridge` upgrades to one WebSocket per remote peripheral. The first command
 opens a device and returns a typed service/characteristic profile. The connection
 then serializes numbered read/write/subscribe requests while streaming notifications
-and heartbeats independently. One bridge owns the remote adapter's GATT controller
-at a time; competing operations receive a busy error. Dropping the socket cleans
-up the remote peripheral.
+and heartbeats independently. Ownership is scoped to the remote device, shared
+between bridge sessions and one-shot inspector operations. Different devices can
+have independent sessions; a competing owner of the same device receives a busy
+error. An application limit of eight sessions bounds resource use. This is not a
+claim that every Bluetooth controller supports eight connections.
+
+The scanner's adapter lock is held only to obtain its adapter handle. It is not
+held during a peripheral connection or a WebSocket session. Dropping or cancelling
+a session initiates bounded peripheral disconnection and retains device ownership
+until that cleanup finishes or times out. Shutdown rejects new owners and waits
+for existing ownership/cleanup to drain, with a bounded deadline.
+
+This Server concurrency does not add separate identities to the Windows receiver.
+That requires an independently qualified peripheral backend. The current desktop
+UI still selects one bridge at a time.
 
 The Windows receiver creates GattServiceProvider instances and local characteristics.
 OS read/write callbacks forward operations over that session. Subscription changes

@@ -99,9 +99,11 @@ PC can retain its existing OS, subject to its central connection capacity.
 
 ## Required changes to Extenda
 
-1. Replace the server's connection-wide adapter mutex and single connected
-   peripheral field with bounded per-device session actors. Keep adapter-level
-   coordination short-lived, and enforce measured/controller connection limits.
+1. The Server now uses bounded per-device ownership instead of a connection-wide
+   adapter mutex and single connected peripheral field. Different device sessions
+   can coexist; duplicate owners are rejected and cancellation disconnects only
+   the owned peripheral. Its eight-session application ceiling is not a measured
+   controller capacity. Real multi-device controller capacity still needs testing.
 2. Replace the GUI's single bridge task with a session manager indexed by remote
    endpoint and device key. Keep failure, stop/restart and capacity state per device.
 3. Introduce peripheral backends with explicit capabilities: shared Windows GATT,

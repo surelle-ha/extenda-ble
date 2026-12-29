@@ -11,7 +11,6 @@ use uuid::Uuid;
 
 pub struct Ble {
     adapter: Adapter,
-    connected: Option<Peripheral>,
 }
 impl Ble {
     pub async fn new(index: usize) -> Result<Self> {
@@ -22,42 +21,34 @@ impl Ble {
             .into_iter()
             .nth(index)
             .context("Bluetooth adapter not found")?;
-        Ok(Self {
-            adapter,
-            connected: None,
-        })
+        Ok(Self { adapter })
     }
     pub fn adapter(&self) -> Adapter {
         self.adapter.clone()
     }
-    pub async fn cleanup(&mut self) {
-        if let Some(p) = self.connected.take() {
-            let _ = p.disconnect().await;
-        }
-    }
-    pub(crate) async fn connect(&mut self, device: &str) -> Result<Peripheral> {
-        let p = self
-            .adapter
+    pub(crate) async fn find(adapter: &Adapter, device: &str) -> Result<Peripheral> {
+        adapter
             .peripherals()
             .await?
             .into_iter()
             .find(|p| p.id().to_string() == device)
-            .context("device not found; scan and use the returned id")?;
-        self.connected = Some(p.clone());
+            .context("device not found; scan and use the returned id")
+    }
+    pub(crate) async fn connect(p: &Peripheral) -> Result<()> {
         if !p.is_connected().await? {
             p.connect().await?;
         }
         p.discover_services().await?;
-        Ok(p)
+        Ok(())
     }
-    pub async fn execute(&mut self, op: Operation) -> Result<Value> {
+    pub async fn execute(p: &Peripheral, op: Operation) -> Result<Value> {
         let device = match &op {
             Operation::Connect { device }
             | Operation::Read { device, .. }
             | Operation::Write { device, .. }
             | Operation::Observe { device, .. } => device,
         };
-        let p = self.connect(device).await?;
+        Self::connect(p).await?;
         if matches!(op, Operation::Connect { .. }) {
             return Ok(
                 json!({"device":device,"connected":true,"services":p.services().iter().map(|s| json!({"uuid":s.uuid,"primary":s.primary,"characteristics":s.characteristics.iter().map(|c| json!({"uuid":c.uuid,"properties":format!("{:?}", c.properties)})).collect::<Vec<_>>()})).collect::<Vec<_>>()}),

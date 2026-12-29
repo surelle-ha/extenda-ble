@@ -1,5 +1,6 @@
 mod ble;
 mod bridge;
+mod sessions;
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -35,6 +36,7 @@ struct App {
     ble: Arc<Mutex<Option<ble::Ble>>>,
     demo: bool,
     stop: watch::Receiver<bool>,
+    sessions: sessions::Sessions,
 }
 
 pub async fn serve(config: Config, stop: watch::Receiver<bool>) -> Result<()> {
@@ -95,6 +97,7 @@ pub async fn serve_observed(
             observer(local_rx.borrow_and_update().clone());
         }
     });
+    let sessions = sessions::Sessions::default();
     let app = Router::new()
         .route("/v2/stream", get(stream))
         .route("/v2/execute", post(execute))
@@ -105,6 +108,7 @@ pub async fn serve_observed(
             ble: ble.clone(),
             demo: config.demo,
             stop: stop.clone(),
+            sessions: sessions.clone(),
         });
     let handle = axum_server::Handle::new();
     let server_handle = handle.clone();
@@ -129,10 +133,13 @@ pub async fn serve_observed(
     handle.graceful_shutdown(Some(Duration::from_secs(3)));
     scanner.abort();
     observed.abort();
-    if let Some(mut backend) = ble.lock().await.take() {
-        let _ = tokio::time::timeout(Duration::from_secs(3), backend.cleanup()).await;
+    if let Some(backend) = ble.lock().await.take() {
         let _ = backend.adapter().stop_scan().await;
     }
+    sessions
+        .shutdown()
+        .await
+        .context("BLE session cleanup did not complete")?;
     result
 }
 async fn stream(State(app): State<App>) -> impl IntoResponse {
@@ -156,20 +163,32 @@ async fn stream(State(app): State<App>) -> impl IntoResponse {
 async fn execute(State(app): State<App>, Json(op): Json<Operation>) -> Json<serde_json::Value> {
     let result = async {
         op.validate()?;
-        let mut backend = app
+        let device = match &op {
+            Operation::Connect { device }
+            | Operation::Read { device, .. }
+            | Operation::Write { device, .. }
+            | Operation::Observe { device, .. } => device,
+        };
+        let mut lease = app.sessions.claim(device)?;
+        let adapter = app
             .ble
-            .try_lock()
-            .context("adapter busy; another operation is active")?;
-        let backend = backend.as_mut().context("scanner not ready")?;
-        let result = match tokio::time::timeout(Duration::from_secs(40), backend.execute(op)).await
+            .lock()
+            .await
+            .as_ref()
+            .context("scanner not ready")?
+            .adapter();
+        let peripheral =
+            tokio::time::timeout(Duration::from_secs(3), ble::Ble::find(&adapter, device))
+                .await??;
+        lease.attach(peripheral.clone());
+        match tokio::time::timeout(Duration::from_secs(40), ble::Ble::execute(&peripheral, op))
+            .await
         {
             Ok(result) => result,
             Err(_) => Err(anyhow::anyhow!(
                 "GATT timed out; write outcome may be unknown"
             )),
-        };
-        let _ = tokio::time::timeout(Duration::from_secs(3), backend.cleanup()).await;
-        result
+        }
     }
     .await;
     Json(match result {
@@ -199,8 +218,7 @@ async fn scan_loop(
                 error: Some(format!("{error:#}")),
             });
         }
-        if let Some(mut old) = backend.lock().await.take() {
-            let _ = tokio::time::timeout(Duration::from_secs(3), old.cleanup()).await;
+        if let Some(old) = backend.lock().await.take() {
             let _ = old.adapter().stop_scan().await;
         }
         tokio::select! { _ = stop.changed() => break, _ = tokio::time::sleep(Duration::from_secs(3)) => {} }
@@ -219,15 +237,18 @@ async fn scan(
             tx.send_replace(Snapshot {
                 version: VERSION,
                 sequence: *sequence,
-                devices: vec![Advertisement {
-                    id: "demo-sensor".into(),
-                    name: Some("Demo sensor (simulated)".into()),
-                    rssi: Some(-55),
-                    services: vec![],
-                    manufacturer_data: BTreeMap::new(),
-                    service_data: BTreeMap::new(),
-                    last_seen_ms: now(),
-                }],
+                devices: ["demo-sensor", "demo-sensor-2"]
+                    .into_iter()
+                    .map(|id| Advertisement {
+                        id: id.into(),
+                        name: Some(format!("{id} (simulated)")),
+                        rssi: Some(-55),
+                        services: vec![],
+                        manufacturer_data: BTreeMap::new(),
+                        service_data: BTreeMap::new(),
+                        last_seen_ms: now(),
+                    })
+                    .collect(),
                 status: "demo".into(),
                 error: None,
             });
