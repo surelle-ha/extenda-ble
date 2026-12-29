@@ -1,4 +1,5 @@
 mod ble;
+mod bridge;
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -26,11 +27,14 @@ pub struct Config {
     pub identity: PathBuf,
     pub adapter: usize,
     pub demo: bool,
+    pub allow_insecure: bool,
 }
 #[derive(Clone)]
 struct App {
     snapshot: watch::Receiver<Snapshot>,
     ble: Arc<Mutex<Option<ble::Ble>>>,
+    demo: bool,
+    stop: watch::Receiver<bool>,
 }
 
 pub async fn serve(config: Config, stop: watch::Receiver<bool>) -> Result<()> {
@@ -41,25 +45,41 @@ pub async fn serve_observed(
     mut stop: watch::Receiver<bool>,
     observer: impl Fn(Snapshot) + Send + 'static,
 ) -> Result<()> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let ca = std::fs::read(config.identity.join("ca.pem"))?;
-    let mut roots = rustls::RootCertStore::empty();
-    for cert in rustls_pemfile::certs(&mut ca.as_slice()) {
-        roots.add(cert?)?;
+    anyhow::ensure!(
+        config.allow_insecure || !config.identity.as_os_str().is_empty(),
+        "identity directory required in secure mode; use --allow-insecure explicitly for HTTP"
+    );
+    if config.allow_insecure {
+        eprintln!(
+            "WARNING: INSECURE MODE: HTTP has no application encryption or client authentication. Anyone with network access can control BLE devices."
+        );
     }
-    let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
-        Arc::new(roots),
-        provider.clone(),
-    )
-    .build()?;
-    let cert = std::fs::read(config.identity.join("server.pem"))?;
-    let key = std::fs::read(config.identity.join("server.key"))?;
-    let certs = rustls_pemfile::certs(&mut cert.as_slice()).collect::<std::io::Result<Vec<_>>>()?;
-    let key = rustls_pemfile::private_key(&mut key.as_slice())?.context("private key missing")?;
-    let tls = rustls::ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
-        .with_client_cert_verifier(verifier)
-        .with_single_cert(certs, key)?;
+    let tls = if config.allow_insecure {
+        None
+    } else {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let ca = std::fs::read(config.identity.join("ca.pem"))?;
+        let mut roots = rustls::RootCertStore::empty();
+        for cert in rustls_pemfile::certs(&mut ca.as_slice()) {
+            roots.add(cert?)?;
+        }
+        let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+            Arc::new(roots),
+            provider.clone(),
+        )
+        .build()?;
+        let cert = std::fs::read(config.identity.join("server.pem"))?;
+        let key = std::fs::read(config.identity.join("server.key"))?;
+        let certs =
+            rustls_pemfile::certs(&mut cert.as_slice()).collect::<std::io::Result<Vec<_>>>()?;
+        let key =
+            rustls_pemfile::private_key(&mut key.as_slice())?.context("private key missing")?;
+        let tls = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()?
+            .with_client_cert_verifier(verifier)
+            .with_single_cert(certs, key)?;
+        Some(tls)
+    };
     let (tx, rx) = watch::channel(Snapshot {
         version: VERSION,
         sequence: 0,
@@ -78,18 +98,32 @@ pub async fn serve_observed(
     let app = Router::new()
         .route("/v2/stream", get(stream))
         .route("/v2/execute", post(execute))
+        .route("/v3/bridge", get(bridge::upgrade))
         .layer(DefaultBodyLimit::max(16_384))
         .with_state(App {
             snapshot: rx,
             ble: ble.clone(),
+            demo: config.demo,
+            stop: stop.clone(),
         });
     let handle = axum_server::Handle::new();
-    let server = axum_server::bind_rustls(
-        config.bind,
-        axum_server::tls_rustls::RustlsConfig::from_config(Arc::new(tls)),
-    )
-    .handle(handle.clone())
-    .serve(app.into_make_service());
+    let server_handle = handle.clone();
+    let server = async move {
+        if let Some(tls) = tls {
+            axum_server::bind_rustls(
+                config.bind,
+                axum_server::tls_rustls::RustlsConfig::from_config(Arc::new(tls)),
+            )
+            .handle(server_handle)
+            .serve(app.into_make_service())
+            .await
+        } else {
+            axum_server::bind(config.bind)
+                .handle(server_handle)
+                .serve(app.into_make_service())
+                .await
+        }
+    };
     tokio::pin!(server);
     let result = tokio::select! { result = &mut server => result.map_err(anyhow::Error::from), _ = stop.changed() => Ok(()) };
     handle.graceful_shutdown(Some(Duration::from_secs(3)));

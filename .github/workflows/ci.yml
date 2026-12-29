@@ -36,7 +36,7 @@ jobs:
       - shell: pwsh
         run: ./scripts/build-windows.ps1
       - uses: actions/upload-artifact@v4
-        with: { name: windows-server-and-client, path: 'dist/v2/*.zip' }
+        with: { name: windows-extenda, path: 'dist/v3/*.zip' }
   debian:
     runs-on: ubuntu-24.04
     container: debian:bookworm
@@ -49,7 +49,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile && bash scripts/build-debian.sh
       - uses: actions/upload-artifact@v4
-        with: { name: debian-server-and-client, path: dist/v2/debian/ }
+        with: { name: debian-extenda, path: dist/v3/debian/ }
   arch:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
@@ -61,25 +61,4 @@ jobs:
           chown -R builder .
           su builder -c 'cd packaging/arch && makepkg --noconfirm'
       - uses: actions/upload-artifact@v4
-        with: { name: arch-server-and-client, path: 'packaging/arch/*.pkg.tar.zst' }
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: sdkmanager 'ndk;27.1.12297006' 'platforms;android-36' 'build-tools;36.0.0'
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: aarch64-linux-android }
-      - run: pnpm install --frozen-lockfile && pnpm ui:build
-      - run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
-      - run: pnpm exec tauri android build --apk --debug --target aarch64
-        working-directory: apps/tauri
-      - uses: actions/upload-artifact@v4
-        with: { name: android-client-debug, path: 'apps/tauri/gen/android/app/build/outputs/apk/**/*.apk' }
+        with: { name: arch-extenda, path: 'packaging/arch/*.pkg.tar.zst' }

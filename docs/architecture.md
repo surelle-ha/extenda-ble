@@ -1,57 +1,55 @@
 # Architecture
 
-```text
-Server UI / CLI -> scanner + GATT executor -> OS BLE adapter -> peripherals
-                     |
-                 mutual TLS HTTPS
-                     |
-Client Rust transport -> Tauri events -> Nuxt / Vue / Tailwind / Vue Bits UI
-```
+## Deployment
 
-There are two products and a shared library:
+The same Extenda desktop binary is installed on both PCs. Hosting, receiving,
+and local advertising have separate lifetimes. One-way use enables hosting on A
+and receiving/advertising on B; reversing those roles reverses the stream. Both
+PCs can enable both directions, subject to Bluetooth adapter concurrency support.
+No cloud, SSH tunnel or VPN is required for LAN operation.
 
-- `crates/core`: versioned protocol, validation, explicit identity provisioning.
-- `crates/server`: scanner cache, serialized GATT executor, HTTPS listener, CLI.
-- `crates/client`: platform-independent network transport and CLI.
-- `apps/tauri`: Rust IPC, role-specific application builds, Android project.
-- `apps/ui`: statically generated shared Nuxt frontend. Rust determines its role.
-- `packaging`: native build recipes. `legacy/v1` preserves the superseded prototype.
+## Workspace
 
-Server and Client have separate application identifiers. Android compiles only
-the Client; it needs no local Bluetooth permission or scanner dependency.
+- `crates/core`: versioned advertisement protocol, bridge messages/profile, PKI provisioner.
+- `crates/server`: BLE scanning, bounded one-shot inspector operations, HTTP/mTLS host,
+  persistent WebSocket bridge sessions and a labelled diagnostic peripheral.
+- `crates/client`: authenticated discovery/inspector client, WebSocket session actor,
+  Windows peripheral-role advertising and GATT callback forwarding.
+- `crates/cli`: one desktop CLI with provision/serve/stream/bridge/adapter commands.
+- `apps/tauri`: one desktop application; independent host/stream/bridge tasks and
+  non-secret preferences. All network and Bluetooth work runs in Rust.
+- `apps/ui`: Nuxt/Vue pages, connection composable, floating navigation, dark tokens,
+  Anime.js page transitions and vendored Vue Bits source.
+- `packaging`, `scripts`, `.github/workflows`: unified desktop builds. Android is retired.
+- `legacy/v1`: excluded historical adapter-forwarding prototype.
 
-## Streaming and execution
+## Data paths
 
-`GET /v2/stream` returns NDJSON current-state snapshots every two seconds.
-Discovery/update/manufacturer/service events refresh last-seen times. Devices
-expire after 30 seconds. Snapshots contain up to 256 devices, with IDs, names,
-RSSI, UUIDs, hex manufacturer/service data, and last-seen timestamps. A sequence
-number identifies updates and resets when Server restarts.
+`GET /v2/stream` sends newline-delimited live advertisement snapshots every two
+seconds. Entries expire after 30 seconds. It describes the sharing PC's radio;
+it does not create Android/Windows system scan entries by itself.
 
-This is aggregated discovery, not lossless radio-packet capture. OS duplicate
-filtering affects update rates. Watch channels retain only the latest snapshot;
-slow Clients skip intermediate snapshots instead of accumulating a queue.
-Scanner failures are reported to Clients and retried after three seconds.
+`POST /v2/execute` is a bounded manual inspector. Each action connects, discovers,
+executes once and disconnects. It is intentionally separate from continuous use.
 
-`POST /v2/execute` performs one validated GATT command. Concurrent commands return
-adapter-busy. Operations connect, discover, execute, and disconnect; pairing/bonding
-is handled by the Server OS. GATT work is bounded to 40 seconds plus best-effort
-cleanup. Notifications are collected for 1–30 seconds or 256 events. The UI uses
-ten seconds. Writes use write-with-response and are never replayed automatically.
+`GET /v3/bridge` upgrades to one WebSocket per remote peripheral. The first command
+opens a device and returns a typed service/characteristic profile. The connection
+then serializes numbered read/write/subscribe requests while streaming notifications
+and heartbeats independently. One bridge owns the remote adapter's GATT controller
+at a time; competing operations receive a busy error. Dropping the socket cleans
+up the remote peripheral.
 
-Client heartbeats time out after 15 seconds; reconnect backoff caps at 30 seconds.
-Stale devices disappear on a failed connection. Android suspension can interrupt
-network tasks: this is not an Android foreground service.
+The Windows receiver creates GattServiceProvider instances and local characteristics.
+OS read/write callbacks forward operations over that session. Subscription changes
+subscribe/unsubscribe the remote characteristic. Remote notifications are delivered
+to local subscribers; oversize notifications fail instead of being silently truncated.
+The local radio provides its own identity. Reserved Windows services, original
+pairing/MAC identity, custom descriptors and secondary services are not emulated.
 
-## UI and native access
+## Recovery
 
-A compact connection rail leads to a live peripheral list and GATT inspector.
-On phones these stack vertically. Empty, loading, error, recovery and explicit
-demo states remain visible. Inputs have labels; writes require confirmation.
-Vue Bits supplies the reduced-motion-aware entry animation. No CDN is required.
-
-The Client makes remote devices usable inside Extenda. It does not register
-virtual peripherals for arbitrary third-party applications. Native desktop adapter
-forwarding remains a separate integration; stock Android does not provide an app
-API to install a virtual Bluetooth controller. This limitation is explicit rather
-than hidden behind a simulated device list.
+Discovery and bridge setup retry with bounded backoff. Losing a remote bridge
+withdraws local advertisements and establishes a fresh session. Pending operations
+fail; no GATT read/write is replayed. Backend scanning retries after adapter errors.
+UI hosting and receiving can each be stopped without affecting the other direction.
+Exit stops advertisements, aborts receiving, and gives the local host a cleanup window.

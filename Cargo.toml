@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/server", "crates/client", "apps/tauri"]
-default-members = ["crates/core", "crates/server", "crates/client"]
+members = ["crates/core", "crates/server", "crates/client", "crates/cli", "apps/tauri"]
+default-members = ["crates/core", "crates/server", "crates/client", "crates/cli"]
 exclude = ["legacy/v1"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Extenda Client",
-  "version": "0.2.0",
-  "identifier": "com.extenda.ble.client",
+  "productName": "Extenda",
+  "version": "0.3.0",
+  "identifier": "com.extenda.ble",
   "build": {
     "devUrl": "http://localhost:3000",
     "frontendDist": "../ui/.output/public"
@@ -11,6 +11,7 @@
     "windows": [
       {
         "title": "Extenda BLE",
+        "theme": "Dark",
         "width": 1180,
         "height": 820,
         "minWidth": 360,
@@ -33,5 +34,5 @@
       "../ui/app/components/VUE-BITS-LICENSE.md": "licenses/VUE-BITS-LICENSE.md"
     }
   },
-  "mainBinaryName": "extenda-client-ui"
+  "mainBinaryName": "extenda"
 }

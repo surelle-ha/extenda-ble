@@ -1,0 +1,13 @@
+[package]
+name = "extenda-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+extenda-core = { path = "../core" }
+extenda-client = { path = "../client" }
+extenda-server = { path = "../server" }
+anyhow.workspace = true
+tokio.workspace = true
+clap.workspace = true
+serde_json.workspace = true

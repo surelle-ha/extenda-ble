@@ -1,3 +1,4 @@
+pub mod bridge;
 pub mod identity;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

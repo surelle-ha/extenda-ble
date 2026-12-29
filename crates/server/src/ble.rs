@@ -35,7 +35,7 @@ impl Ble {
             let _ = p.disconnect().await;
         }
     }
-    async fn connect(&mut self, device: &str) -> Result<Peripheral> {
+    pub(crate) async fn connect(&mut self, device: &str) -> Result<Peripheral> {
         let p = self
             .adapter
             .peripherals()

@@ -2,14 +2,18 @@
 
 LAN operation is the default. Tailscale is optional routing, not an Extenda dependency.
 
-1. Install Tailscale on both endpoints and join the intended tailnet.
-2. Choose the Server's Tailscale IP/MagicDNS name. Provision its certificate for
-   that exact address/name using a new identity directory.
-3. Bind Server to that interface on port 7443. Restrict tailnet policy and the host
-   firewall to intended Clients.
-4. Transfer Client credentials through a trusted channel.
-5. Connect to the HTTPS endpoint using that name/IP.
+1. Install Tailscale on both PCs and join the intended tailnet.
+2. Choose each sharing PC's Tailscale IP/MagicDNS name. In secure mode, provision
+   its certificate for that exact address/name using a new private identity directory.
+3. Bind sharing to its Tailscale interface on port 7443. Restrict tailnet policy
+   and the host firewall to the intended receiving PC, not all devices by default.
+4. Transfer Client credentials through a trusted channel in secure mode.
+5. On the receiving PC connect using that HTTPS endpoint and start a selected
+   device's local BLE bridge. The nearby phone needs Bluetooth, not Tailscale.
+6. For reverse/two-way use, repeat enrollment and firewall configuration for the
+   other direction; both PCs run the same Extenda application.
 
-Mutual TLS remains mandatory. No Tailscale SSH or application proxy is needed.
-Changing endpoint names requires a matching certificate; never disable hostname
-verification to work around a mismatch.
+Mutual TLS is the secure default. Explicit keyless HTTP mode is available on both
+ends but has no Extenda application encryption or authentication and always displays
+an insecure warning. No Tailscale SSH or application proxy is required. Changing
+endpoint names in secure mode requires a matching certificate, never a verification bypass.

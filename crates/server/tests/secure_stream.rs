@@ -17,6 +17,7 @@ async fn authenticated_stream_and_wrong_identity_rejection() {
             identity: identity.clone(),
             adapter: 0,
             demo: true,
+            allow_insecure: false,
         },
         rx,
     ));
@@ -25,6 +26,7 @@ async fn authenticated_stream_and_wrong_identity_rejection() {
         ca_pem: fs::read_to_string(identity.join("ca.pem")).unwrap(),
         certificate_pem: fs::read_to_string(identity.join("client.pem")).unwrap(),
         private_key_pem: fs::read_to_string(identity.join("client.key")).unwrap(),
+        allow_insecure: false,
     };
     let client = Client::new(&config).unwrap();
     let (first, rx) = tokio::sync::oneshot::channel();
