@@ -14,6 +14,7 @@
         "theme": "Dark",
         "width": 430,
         "height": 840,
+        "resizable": false,
         "minWidth": 360,
         "minHeight": 600,
         "decorations": false,
@@ -26,12 +27,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb"],
+    "targets": ["nsis", "deb", "appimage"],
     "shortDescription": "Secure remote BLE access",
     "category": "Utility",
     "linux": { "deb": { "depends": ["bluez"] } },
     "resources": {
       "../ui/app/components/VUE-BITS-LICENSE.md": "licenses/VUE-BITS-LICENSE.md"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRFMkE4RjFGREM1MTlENDkKUldSSm5WSGNINDhxVGlwZ2FvNURuQXdlQVVRZFJuckFaMmdnZDdUYStuZUJLdG9qVE1tUFAvMzcK",
+      "endpoints": [
+        "https://github.com/surelle-ha/extenda-ble/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
     }
   },
   "mainBinaryName": "extenda-ble"

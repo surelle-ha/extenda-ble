@@ -5,11 +5,15 @@
   "scripts": {
     "dev": "nuxt dev --host 127.0.0.1",
     "generate": "nuxt generate",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/api": "^2.10.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "animejs": "^5.1.0",
     "gsap": "^3.14.0",
     "nuxt": "^4.7.1",

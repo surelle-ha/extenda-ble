@@ -7,6 +7,7 @@
     "ui:dev": "pnpm --dir apps/ui dev",
     "ui:build": "pnpm --dir apps/ui generate",
     "ui:check": "pnpm --dir apps/ui typecheck",
+    "ui:test": "pnpm --dir apps/ui test",
     "app:dev": "cd apps/tauri && tauri dev",
     "app:build": "pnpm ui:build && cd apps/tauri && tauri build"
   },

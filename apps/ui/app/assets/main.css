@@ -1,6 +1,10 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+
 @theme {
-  --font-sans: 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, ui-monospace, monospace;
 }
 :root {
   font-family: var(--font-sans);
@@ -21,7 +25,8 @@ body {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button,
@@ -44,6 +49,7 @@ button {
   gap: 9px;
   min-height: 44px;
   font-size: 13px;
+  font-weight: 500;
 }
 button:hover {
   background: #2a3730;
@@ -70,16 +76,17 @@ a {
 }
 h1 {
   font-size: clamp(27px, 4vw, 37px);
-  font-weight: 540;
-  letter-spacing: -1.3px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
   line-height: 1.2;
   margin: 0 0 13px;
   overflow-wrap: anywhere;
 }
 h2 {
   font-size: 16px;
-  font-weight: 550;
-  letter-spacing: -0.2px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
   margin: 0 0 8px;
 }
 p {
@@ -87,7 +94,7 @@ p {
   line-height: 1.7;
 }
 strong {
-  font-weight: 550;
+  font-weight: 600;
 }
 .muted,
 .footnote {
@@ -98,11 +105,11 @@ strong {
   line-height: 1.7;
 }
 .mono {
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .eyebrow {
-  font-size: 10px;
-  letter-spacing: 1.9px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   font-weight: 600;
   color: #a3b0a9;
   margin-bottom: 13px;
@@ -139,7 +146,10 @@ main {
   font-size: 13px;
 }
 .title-count {
+  font-family: var(--font-mono);
   font-size: 15px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   background: #202c25;
   border: 1px solid #34483b;
@@ -256,8 +266,9 @@ main {
 .list-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 9px;
-  letter-spacing: 1.6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: #8a9a90;
   padding: 17px 25px;
   border-bottom: 1px solid var(--line);
@@ -309,14 +320,17 @@ main {
 }
 .device-name small {
   font-size: 10px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-weight: 400;
   display: block;
   color: var(--muted);
   margin-top: 5px;
   overflow-wrap: anywhere;
 }
 .signal {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: #c4d6ca;
   font-size: 15px;
   text-align: right;
@@ -351,7 +365,7 @@ main {
 }
 .empty-state h2 {
   font-size: 19px;
-  font-weight: 450;
+  font-weight: 500;
   margin: 26px 0 11px;
 }
 .empty-state .empty-hint {
@@ -387,7 +401,7 @@ main {
   background: var(--accent);
   border-color: var(--accent);
   color: #153321;
-  font-weight: 650;
+  font-weight: 600;
 }
 .primary:hover {
   background: #e0ffe9;
@@ -746,10 +760,7 @@ pre {
   overflow-wrap: anywhere;
   max-height: 340px;
   overflow: auto;
-  font:
-    11px/1.7 ui-monospace,
-    Consolas,
-    monospace;
+  font: 400 11px/1.7 var(--font-mono);
   margin-top: 20px;
 }
 footer {

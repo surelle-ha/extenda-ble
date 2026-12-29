@@ -4,6 +4,7 @@
 .env
 /node_modules/
 /dist/
+/.updater/
 apps/ui/dist/
 **/node_modules/
 **/.nuxt/

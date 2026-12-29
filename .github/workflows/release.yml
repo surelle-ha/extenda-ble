@@ -1,0 +1,132 @@
+name: Signed desktop release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      # tauri-action merges each platform into the same latest.json asset.
+      # Serialize the uploads so one platform cannot overwrite the other.
+      max-parallel: 1
+      matrix:
+        include:
+          - platform: windows-latest
+            bundles: nsis
+          - platform: ubuntu-22.04
+            bundles: appimage,deb
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Validate release version and signing configuration
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo '::error::Set the TAURI_SIGNING_PRIVATE_KEY repository secret before releasing. See docs/updater.md.'
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const config = JSON.parse(readFileSync('apps/tauri/tauri.conf.json', 'utf8'));
+          const cargo = readFileSync('Cargo.toml', 'utf8');
+          const version = cargo.match(/\[workspace\.package\]\s+version\s*=\s*"([^"]+)"/)?.[1];
+          if (!/^\d+\.\d+\.\d+$/.test(config.version) || version !== config.version || process.env.GITHUB_REF_NAME !== `v${config.version}`) {
+            throw new Error('The stable vVERSION tag, Cargo workspace version and Tauri version must match.');
+          }
+          NODE
+      - name: Install Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev pkg-config libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf cmake libfuse2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ui:check && pnpm ui:test && pnpm ui:build
+      - run: cargo build --release --locked -p extenda-cli
+      - name: Build and upload signed desktop bundles
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        with:
+          projectPath: apps/tauri
+          tauriScript: pnpm exec tauri
+          args: --config tauri.release.conf.json --bundles ${{ matrix.bundles }} -- --locked
+          tagName: ${{ github.ref_name }}
+          releaseName: extenda-ble v__VERSION__
+          releaseDraft: true
+          prerelease: false
+          generateReleaseNotes: true
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+      - name: Package Windows portable build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -PackageOnly
+      - name: Upload portable package and CLI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            gh release upload "$GITHUB_REF_NAME" dist/v3/extenda-ble-windows-x64.zip target/release/extenda-ble-cli.exe --clobber
+          else
+            gh release upload "$GITHUB_REF_NAME" target/release/extenda-ble-cli --clobber
+          fi
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Verify the complete update feed
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir release-metadata
+          node --input-type=module <<'NODE'
+          import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const manifest = JSON.parse(readFileSync('release-metadata/latest.json', 'utf8'));
+          if (`v${manifest.version.replace(/^v/, '')}` !== process.env.GITHUB_REF_NAME) {
+            throw new Error('Update manifest version does not match the release tag.');
+          }
+          for (const platform of ['windows-x86_64', 'linux-x86_64']) {
+            const artifact = manifest.platforms[platform];
+            const publicDownload = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/`;
+            const apiDownload = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/releases/assets/`;
+            if (!artifact?.signature || ![publicDownload, apiDownload].some((prefix) => artifact.url?.startsWith(prefix))) {
+              throw new Error(`Missing signed update artifact for ${platform}`);
+            }
+          }
+          const checksums = readdirSync('release-metadata')
+            .filter((name) => name !== 'SHA256SUMS.txt')
+            .sort()
+            .map((name) => `${createHash('sha256').update(readFileSync(`release-metadata/${name}`)).digest('hex')}  ${name}`);
+          writeFileSync('SHA256SUMS.txt', checksums.join('\n') + '\n');
+          NODE
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt --clobber
+      - name: Publish the release after both platforms succeed
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest

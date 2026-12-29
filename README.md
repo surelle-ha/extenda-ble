@@ -22,6 +22,11 @@ Settings sit in the floating bottom navigation. The center circle starts or stop
 the configured directions. A device opens its own page with a Back button in the
 header. Transitions respect reduced-motion preferences.
 
+Typography uses IBM Plex Sans for the interface and IBM Plex Mono for device IDs,
+signal readings and diagnostics. Fontsource packages bundle the fonts locally for
+offline use; their Open Font License is included in each package. Shared font
+tokens and typography rules live in `apps/ui/app/assets/main.css`.
+
 ## Platforms
 
 | Desktop | Share / remote GATT inspector | Advertise a remote GATT device locally |
@@ -44,8 +49,9 @@ apps require compatibility testing. This is not universal BLE device emulation.
 ## First connection
 
 1. Download the desktop package from [Releases](https://github.com/surelle-ha/extenda-ble/releases).
-   Windows portable ZIP contains `extenda-ble.exe` and `extenda-ble-cli.exe`. Windows builds
-   are unsigned and require WebView2. Linux needs BlueZ and appropriate D-Bus access.
+   Use the Windows setup installer or Linux AppImage for in-app updates. The Windows
+   portable ZIP contains `extenda-ble.exe` and `extenda-ble-cli.exe`. Windows builds
+   are not Authenticode-signed and require WebView2. Linux needs BlueZ and appropriate D-Bus access.
 2. On the PC near the peripheral, choose **Settings → Share**. Choose its reachable
    listen address (for example `192.168.1.10:7443`).
 3. For secure mode, create an identity bundle in a **new private directory**, with
@@ -89,12 +95,18 @@ extenda-ble-cli bridge --endpoint http://192.168.1.10:7443 --allow-insecure --de
 
 ## Build and verify
 
+The desktop app checks for new releases automatically and offers **Install and
+restart** in Settings. Use the Windows setup installer or Linux AppImage for
+in-app updates; portable ZIP, Debian and Arch installations display their update
+instructions. See [updater setup and signed releases](docs/updater.md).
+
 Install stable Rust, Node 24+, PNPM 12.25.1 and
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm ui:check
+pnpm ui:test
 pnpm ui:build
 cargo test --locked -p extenda-core -p extenda-server -p extenda-client
 cargo clippy --workspace --all-targets --locked -- -D warnings

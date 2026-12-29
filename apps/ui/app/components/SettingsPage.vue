@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Extenda } from '~/composables/useExtenda'
-const props = defineProps<{ app: Extenda }>()
+import type { AppUpdater } from '~/utils/appUpdater'
+const props = defineProps<{ app: Extenda; updater: AppUpdater }>()
 const s = props.app.s
 const modes = [
   {
@@ -36,7 +37,7 @@ const files = [
         </p>
       </div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" :inert="updater.installing || undefined">
       <h2>Stream direction</h2>
       <div class="mode-options">
         <button
@@ -60,7 +61,7 @@ const files = [
         </button>
       </div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" :inert="updater.installing || undefined">
       <div class="section-title">
         <div>
           <h2>Connection security</h2>
@@ -223,7 +224,7 @@ const files = [
         </button>
       </section>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" :inert="updater.installing || undefined">
       <label class="switch-row"
         ><input
           v-model="s.autoStart"
@@ -238,6 +239,7 @@ const files = [
         ></label
       >
     </div>
+    <AppUpdates :updater="updater" :blocked="s.busy || s.operating" />
     <div class="settings-section final-hint">
       <AppIcon name="power" />
       <p>

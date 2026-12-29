@@ -18,7 +18,7 @@ jobs:
         with: { components: 'clippy,rustfmt' }
       - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf cmake
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ui:check && pnpm ui:build
+      - run: pnpm ui:check && pnpm ui:test && pnpm ui:build
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --locked -p extenda-core -p extenda-server -p extenda-client

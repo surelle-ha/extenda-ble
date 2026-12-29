@@ -4,25 +4,16 @@ import { getVersion } from '@tauri-apps/api/app'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Extenda } from '~/composables/useExtenda'
 const props = defineProps<{ app: Extenda }>()
-const maximized = ref(false)
 const version = ref('desktop')
-let unlisten: (() => void) | undefined
 onMounted(async () => {
   if (!isTauri()) return
   version.value = await getVersion()
-  const window = getCurrentWindow()
-  maximized.value = await window.isMaximized()
-  unlisten = await window.onResized(async () => {
-    maximized.value = await window.isMaximized()
-  })
 })
-onUnmounted(() => unlisten?.())
-async function action(kind: 'minimize' | 'maximize' | 'close') {
+async function action(kind: 'minimize' | 'close') {
   if (!isTauri()) return
   try {
     const window = getCurrentWindow()
     if (kind === 'minimize') await window.minimize()
-    else if (kind === 'maximize') await window.toggleMaximize()
     else await window.close()
   } catch (error) {
     props.app.s.error = String(error)
@@ -36,8 +27,7 @@ async function drag(event: MouseEvent) {
   )
     return
   try {
-    if (event.detail === 2) await action('maximize')
-    else await getCurrentWindow().startDragging()
+    await getCurrentWindow().startDragging()
   } catch (error) {
     props.app.s.error = String(error)
   }
@@ -67,16 +57,6 @@ async function drag(event: MouseEvent) {
           @click="action('minimize')"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
-        </button>
-        <button
-          :aria-label="maximized ? 'Restore window' : 'Maximize window'"
-          :title="maximized ? 'Restore' : 'Maximize'"
-          @click="action('maximize')"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path v-if="maximized" d="M5 3h8v8M3 5h8v8H3z" />
-            <path v-else d="M3 3h10v10H3z" />
-          </svg>
         </button>
         <button
           class="window-close"
@@ -145,8 +125,8 @@ async function drag(event: MouseEvent) {
 }
 .brand {
   font-size: 20px;
-  font-weight: 620;
-  letter-spacing: -0.9px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
   white-space: nowrap;
 }
 .brand-dot {
@@ -176,9 +156,7 @@ async function drag(event: MouseEvent) {
   padding: 2px 5px;
   border: 1px solid #293a30;
   border-radius: 4px;
-  font:
-    9px ui-monospace,
-    monospace;
+  font: 400 10px/1.4 var(--font-mono);
   color: #7f9b8a;
 }
 .window-controls {

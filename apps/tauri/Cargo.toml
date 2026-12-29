@@ -9,6 +9,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
+tauri-plugin-updater = "2.14.1"
 extenda-core = { path = "../../crates/core" }
 extenda-client = { path = "../../crates/client" }
 extenda-server = { path = "../../crates/server" }

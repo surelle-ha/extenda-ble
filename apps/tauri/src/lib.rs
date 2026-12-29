@@ -1,5 +1,6 @@
 use extenda_core::Operation;
 mod preferences;
+mod updates;
 use tauri::{Emitter, Manager, State};
 use tokio::sync::{Mutex, watch};
 
@@ -180,6 +181,7 @@ async fn start_host(
 }
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -203,6 +205,8 @@ pub fn run() {
             stop_host,
             start_bridge,
             stop_bridge,
+            updates::update_environment,
+            updates::restart_after_update,
             preferences::load_preferences,
             preferences::save_preferences,
             preferences::import_identity
