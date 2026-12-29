@@ -88,3 +88,41 @@ phone captures are retained locally in ignored `target/wsl-two-identities/`.
 The two-identity fixture exposes only local, read-only diagnostic values. This
 qualification does not validate remote application commands or replace the
 separate real-peripheral notification test documented in [validation](../validation.md).
+
+## Follow-up: attempts to resolve simultaneous use
+
+Additional physical tests on the same adapter and POCO M4 Pro / Android 13 used:
+
+| Configuration | Outcome |
+| --- | --- |
+| Legacy connectable advertisements with longer advertising intervals | Second connection failed |
+| Extended connectable, non-scannable advertisements | Second connection failed |
+| Wider first-link connection interval (110 ms negotiated) | Second connection failed |
+| Defined global random address plus distinct per-set addresses | Second connection failed |
+| Remaining advertisement directed specifically to the connected phone | First link timed out before the second connected; no concurrent success |
+| Independent TrouBLE host with two connection slots and per-connection addresses | Second connection failed with Android error 133 |
+
+The independent comparison used the [pinned Rust host tool](../../tools/hci-qualification/trouble-host/README.md).
+After the failed second attempt, A still read `identity=A`. Disconnecting A and
+retrying B in that same running host succeeded and read `identity=B`. Its maximum
+observed active-link count was one. Controller traces and phone captures remain
+private in ignored `target/multi-bridge/`.
+
+Android reported connection establishment failure; the peripheral host received
+no second successful link during the concurrent attempts. This reproduces the
+problem beyond the minimal ATT fixture and makes a controller/phone interaction
+a stronger hypothesis. It still does not identify a definitive firmware defect,
+establish a universal Intel limitation or prove that another host configuration
+could never work. No firmware modification or undocumented vendor override was used.
+
+Separately, Extenda's Server adapter-wide session lock was replaced with bounded
+per-device ownership. Automated tests cover concurrent isolated sessions with
+equal UUIDs over mTLS and explicit insecure transport, duplicate ownership,
+reopening, capacity and shutdown. These use explicitly simulated devices and do
+not establish physical radio capacity.
+
+The multi-identity Linux production backend remains unintegrated because the
+simultaneous physical acceptance test is unresolved. No working multi-peripheral
+release or successful two-real-Canada-device test is claimed. The approved remote
+target was absent from repeated fresh scans during the follow-up, and two real
+test targets were not identified. The installed Canada application was unchanged.

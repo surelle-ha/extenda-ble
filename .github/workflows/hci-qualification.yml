@@ -1,0 +1,28 @@
+name: Compile Linux HCI qualification tools
+on:
+  push:
+    paths:
+      - tools/hci-qualification/**
+      - .github/workflows/hci-qualification.yml
+  pull_request:
+    paths:
+      - tools/hci-qualification/**
+      - .github/workflows/hci-qualification.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hci-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --manifest-path tools/hci-qualification/Cargo.toml --check
+      - run: cargo check --locked --all-targets --manifest-path tools/hci-qualification/Cargo.toml
+      - run: cargo fmt --manifest-path tools/hci-qualification/trouble-host/Cargo.toml --check
+      - run: cargo check --locked --all-targets --manifest-path tools/hci-qualification/trouble-host/Cargo.toml

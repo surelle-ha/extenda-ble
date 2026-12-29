@@ -1,0 +1,25 @@
+[package]
+name = "extenda-trouble-qualification"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Comparison tool only; not part of Extenda's release dependency graph.
+[workspace]
+
+[dependencies]
+tokio = { version = "1", features = ["macros", "rt", "time", "signal"] }
+futures = "0.3"
+bt-hci = "0.11"
+bt-hci-linux = "0.2"
+trouble-host = { git = "https://github.com/embassy-rs/trouble.git", rev = "a146dcfcf4bc89d8e61f1720cebb9ff77ec016f3", features = ["log", "per-connection-address"] }
+embassy-time = { version = "0.5.1", features = ["std", "generic-queue-8"] }
+critical-section = { version = "1", features = ["std"] }
+env_logger = "0.11"
+static_cell = "2"
+
+[patch.crates-io]
+embassy-sync = { git = "https://github.com/embassy-rs/embassy.git", rev = "88d43b66b800d6d5e7483214b35f866c0870f41a" }
+bt-hci = { git = "https://github.com/embassy-rs/bt-hci.git", rev = "6ee17d4d2daed9231a66062ac7107a8a6c508c64" }
+bt-hci-transport = { git = "https://github.com/embassy-rs/bt-hci.git", rev = "6ee17d4d2daed9231a66062ac7107a8a6c508c64" }

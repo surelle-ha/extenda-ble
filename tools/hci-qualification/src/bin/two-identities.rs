@@ -324,6 +324,7 @@ fn att(id: u8, p: &[u8]) -> Option<Vec<u8>> {
 #[derive(Default)]
 struct Connection {
     identity: Option<u8>,
+    peer: Option<[u8; 7]>,
     rx: Vec<u8>,
     waiting: VecDeque<(u16, Vec<u8>)>,
 }
@@ -349,16 +350,19 @@ fn l2cap(out: &mut VecDeque<Vec<u8>>, handle: u16, id: u8, cid: u16, data: &[u8]
         let ident = data[1];
         if code == 0x12 {
             enqueue(out, handle, 5, &[0x13, ident, 2, 0, 0, 0])
+        } else if code == 0x13 || code == 1 {
+            // Responses and Command Reject do not themselves receive a reply.
         } else {
             enqueue(out, handle, 5, &[1, ident, 2, 0, 0, 0])
         }
     }
 }
-fn configure(hci: &mut Hci) -> io::Result<usize> {
+fn configure(hci: &mut Hci, extended: bool) -> io::Result<usize> {
     hci.command(0x0c03, &[])?;
     hci.command(0x0c01, &[0xff, 0xff, 0xfb, 0xff, 0x07, 0xf8, 0xbf, 0x3d])?;
     hci.command(0x2001, &[0xff, 0xff, 0xff, 0, 0, 0, 0, 0])?;
     hci.command(0x0c6d, &[1, 0])?;
+    hci.command(0x2005, &[0xcc, 0, 0x10, 0xda, 0xea, 0xc2])?;
     let sets = hci.command(0x203b, &[])?;
     if sets.first().copied().unwrap_or(0) < 2 {
         return Err(io::Error::other(
@@ -380,7 +384,31 @@ fn configure(hci: &mut Hci) -> io::Result<usize> {
     }
     for id in 0..2u8 {
         let params = vec![
-            id, 0x13, 0, 0xa0, 0, 0, 0xf0, 0, 0, 7, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0x7f, 1, 0, 1, id, 0,
+            id,
+            if extended { 1 } else { 0x13 },
+            0,
+            0xbc,
+            2,
+            0,
+            0xbc,
+            2,
+            0,
+            7,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0x7f,
+            1,
+            0,
+            1,
+            id,
+            0,
         ];
         hci.command(0x2036, &params)?;
         hci.command(
@@ -397,13 +425,20 @@ fn configure(hci: &mut Hci) -> io::Result<usize> {
         )?;
         let mut adv = vec![2, 1, 6, 17, 7];
         adv.extend(service_uuid());
+        if extended {
+            let n = name(id);
+            adv.extend([n.len() as u8 + 1, 9]);
+            adv.extend(n);
+        }
         let mut data = vec![id, 3, 1, adv.len() as u8];
         data.extend(adv);
         hci.command(0x2037, &data)?;
         let n = name(id);
         let mut scan = vec![id, 3, 1, (n.len() + 2) as u8, (n.len() + 1) as u8, 9];
         scan.extend(n);
-        hci.command(0x2038, &scan)?;
+        if !extended {
+            hci.command(0x2038, &scan)?;
+        }
     }
     hci.command(0x2039, &[1, 2, 0, 0, 0, 0, 1, 0, 0, 0])?;
     println!("{{\"event\":\"ready\",\"fixture\":true,\"advertising_sets\":{},\"acl_credits\":{credits},\"names\":[\"Extenda Test A\",\"Extenda Test B\"],\"addresses\":[\"C2:EA:DA:10:00:A1\",\"C2:EA:DA:10:00:B1\"]}}",sets[0]);
@@ -422,7 +457,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse::<u64>()?
         .min(1800);
     let mut hci = Hci::open(index)?;
-    let max_credits = configure(&mut hci)?;
+    let mode = args.next().unwrap_or_else(|| "legacy".into());
+    let directed = mode == "directed";
+    let extended = match mode.as_str() {
+        "legacy" | "directed" => false,
+        "extended" => true,
+        _ => return Err("mode must be legacy, extended or directed".into()),
+    };
+    let max_credits = configure(&mut hci, extended)?;
     let mut credits = max_credits;
     let mut links: HashMap<u16, Connection> = HashMap::new();
     let mut outgoing = VecDeque::new();
@@ -463,8 +505,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         println!("{{\"event\":\"connection_complete\",\"status\":{},\"handle\":{}}}",p[4],le(&p[5..7]));
                                         if p[4] == 0 {
                                             let handle = le(&p[5..7]);
-                                            links.entry(handle).or_default();
-                                            println!("{{\"event\":\"connected\",\"handle\":{handle},\"role\":{},\"active_links\":{}}}",p[7],links.len());
+                                            if p.len() >= 15 {
+                                                links.entry(handle).or_default().peer =
+                                                    Some(p[8..15].try_into().unwrap());
+                                            }
+                                            println!("{{\"event\":\"connected\",\"handle\":{handle},\"role\":{},\"active_links\":{},\"parameters_hex\":\"{}\"}}",p[7],links.len(),hex(&p[8..]));
                                         }
                                     }
                                 }
@@ -476,7 +521,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         if p[4] == 0 && id < 2 && handle != 0xffff {
                                             let conn = links.entry(handle).or_default();
                                             conn.identity = Some(id);
+                                            let peer = conn.peer;
                                             println!("{{\"event\":\"identity_bound\",\"identity\":{id},\"handle\":{handle}}}");
+                                            // Leave room for the other advertiser/connection and
+                                            // avoid identical connection intervals on the phone.
+                                            enqueue(
+                                                &mut outgoing,
+                                                handle,
+                                                5,
+                                                &[0x12, 0x71, 8, 0, 80, 0, 96, 0, 0, 0, 0xf4, 1],
+                                            );
                                             while let Some((cid, data)) = conn.waiting.pop_front() {
                                                 l2cap(&mut outgoing, handle, id, cid, &data)
                                             }
@@ -487,6 +541,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                                         .any(|c| c.identity == Some(other))
                                                 {
                                                     hci.command(0x2039, &[0, 1, other, 0, 0, 0])?;
+                                                    if directed {
+                                                        if let Some(peer) = peer {
+                                                            hci.command(0x2037, &[other, 3, 1, 0])?;
+                                                            hci.command(0x2038, &[other, 3, 1, 0])?;
+                                                            let mut params = vec![
+                                                                other, 0x15, 0, 0xbc, 2, 0, 0xbc,
+                                                                2, 0, 7, 1,
+                                                            ];
+                                                            params.extend(peer);
+                                                            params.extend([
+                                                                0, 0x7f, 1, 0, 1, other, 0,
+                                                            ]);
+                                                            hci.command(0x2036, &params)?;
+                                                            println!("{{\"event\":\"directed_advertiser\",\"identity\":{other}}}");
+                                                        }
+                                                    }
                                                     hci.command(0x2039, &[1, 1, other, 0, 0, 0])?;
                                                     println!("{{\"event\":\"unconnected_advertiser_restarted\",\"identity\":{other}}}");
                                                 }
@@ -506,7 +576,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         hci.command(0x201b, &p[4..6])?;
                                     }
                                 }
-                                _ => {}
+                                _ => println!(
+                                    "{{\"event\":\"le_meta\",\"packet_hex\":\"{}\"}}",
+                                    hex(&p)
+                                ),
                             }
                         }
                     }

@@ -46,10 +46,18 @@ sudo btmgmt --index 0 power off
 sudo tools/hci-qualification/target/release/extenda-two-identities 0 900
 ```
 
-The arguments are controller index and maximum run duration in seconds. Duration
+The arguments are controller index, maximum run duration in seconds and optional
+mode (`legacy`, `extended` or `directed`). Duration
 defaults to 900 seconds and is capped at 1800. SIGINT/SIGTERM request cleanup.
 The fixture disables advertising and resets its controller on normal exit. The
 caller remains responsible for returning adapter ownership to the original OS.
+
+`extended` uses extended connectable, non-scannable advertisements. `directed`
+starts with legacy advertisements, then targets the remaining identity at the
+first connected phone. These are comparison modes, not a proven workaround.
+The follow-up run still failed concurrent use; directed mode lost the first link
+before establishing the second. The fixture also requests a wider connection
+interval and logs controller connection metadata. Keep its logs private.
 
 The two deliberately labelled local fixtures are:
 
@@ -77,3 +85,10 @@ An advertising-set count is not a proven concurrent-connection count.
 See [the Intel/WSL test record](../../docs/hardware/wsl-intel-two-identities.md).
 That run passed simultaneous discovery and individual connections/reads, but
 failed simultaneous connections on the tested phone/controller/fixture combination.
+
+## Independent host comparison
+
+The isolated [TrouBLE comparison tool](trouble-host/README.md) repeats the test
+using a pinned upstream Rust BLE host rather than this small ATT implementation.
+It reproduced the second-link failure. It does not add a production backend to
+the desktop release, and its dependencies are isolated from that release.
