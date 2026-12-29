@@ -34,7 +34,7 @@ pub async fn run_recovering(
     loop {
         report(format!("Opening remote device {device}"));
         let started = tokio::time::Instant::now();
-        let result = async {
+        let result: Result<()> = async {
             let (session, profile) = Session::open(&client, device.clone()).await?;
             #[cfg(windows)]
             {
